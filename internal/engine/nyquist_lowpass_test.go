@@ -82,3 +82,38 @@ func TestNyquistLowpass_SoxrTapCounts(t *testing.T) {
 		}
 	}
 }
+
+// TestNyquistLowpass_PastCap pins the fallback for filters that would exceed
+// the tap cap. fn 100 and 239.4 need targets in the range of Kaiser's
+// low-attenuation length formula (below 60 dB), and fn 478 does not fit even at
+// the 21 dB floor. The stopband limits sit 2 to 5 dB above the measured levels.
+func TestNyquistLowpass_PastCap(t *testing.T) {
+	const maxTaps = 8189
+	for _, c := range []struct {
+		fn       float64
+		stopband float64 // dB
+		passband float64 // lowest gain in dB at the passband end
+	}{
+		{100, -55, -0.02},
+		{239.4, -27, -0.4},
+		{478, -14, -1.6},
+	} {
+		t.Run(fmt.Sprintf("fn_%g", c.fn), func(t *testing.T) {
+			coeffs, err := designNyquistLowpass(c.fn, QualityHigh, qualityToAttenuation(QualityHigh))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if n := len(coeffs); n%2 == 0 || n > maxTaps {
+				t.Errorf("%d taps, want an odd length of at most %d", n, maxTaps)
+			}
+			stop := nyquistFraction / c.fn
+			if got := worstStopbandDB(coeffs, stop, 1.25, 2000); got > c.stopband {
+				t.Errorf("stopband response %.1f dB, want <= %.1f dB", got, c.stopband)
+			}
+			pass := qualityToPassbandEnd(QualityHigh) * stop
+			if got := worstStopbandDB(coeffs, pass, 1, 2); got < c.passband {
+				t.Errorf("gain at the passband end %.2f dB, want >= %.2f dB", got, c.passband)
+			}
+		})
+	}
+}
