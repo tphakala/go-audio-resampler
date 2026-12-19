@@ -15,7 +15,7 @@ import (
 // pre-stage, without Reset inside the measured loop (the Reset-based tests in
 // processinto_test.go only cover the cold start path).
 func TestProcessIntoFloat32_WarmNoReset_ZeroAllocs(t *testing.T) {
-	// The pre-stage filter is at most 8191 taps, so its startup transient
+	// The pre-stage filter is at most 8189 taps, so its startup transient
 	// spans at most half of that in input samples.
 	const warmInputSamples = 2 * 8192
 	for _, rr := range [][2]float64{{384000, 256000}, {48000, 32000}} {

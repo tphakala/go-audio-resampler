@@ -166,9 +166,9 @@ func TestSoxSpectrogramParity_NonIntegerDownsampling(t *testing.T) {
 	}
 	const (
 		secs = 3
-		// Measured raster-equal fractions with sox 14.4.2: amd64 0.9966
-		// (384000 to 256000) and 0.9914 (48000 to 32000), arm64 0.9893 for the
-		// latter, against 0.7285 and 0.7801 before the fix. The few percent of
+		// Measured raster-equal fractions with sox 14.4.2: amd64 0.9978
+		// (384000 to 256000) and 0.9943 (48000 to 32000), arm64 0.9976 and
+		// 0.9931, against 0.7285 and 0.7801 before the fix. The under 1 % of
 		// unequal pixels are one palette step apart (rounding at a colour
 		// boundary), which is why the second criterion counts pixels more
 		// than bigSteps apart.

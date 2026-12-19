@@ -224,10 +224,14 @@
 // with a polyphase stage. When upsampling, the pre-stage is the anti-imaging
 // filter; when downsampling, it is the anti-alias lowpass at the output Nyquist
 // and the polyphase stage only interpolates. The pre-stage filter grows with the
-// input/output ratio and is capped at 8191 taps, so the preset's stopband is only
-// guaranteed up to the ratio that cap supports (QualityHigh was measured meeting
-// its stopband at 17.4:1 and reaching only -42 dB at 34.8:1); see the README
-// section "Downsampling anti-aliasing".
+// input/output ratio and is capped at 8189 taps, so the preset's stopband is only
+// guaranteed up to the ratio that cap supports. Beyond it the stopband gets
+// shallower (QualityHigh was measured meeting its stopband at 17.4:1 and reaching
+// -82 dB at 34.8:1), and above about 100:1 the passband error grows too; see the
+// README section "Downsampling anti-aliasing".
+// Except for [QualityQuick], [New] splits a ratio above 2:1 into 2:1 stages and a
+// remainder, so for a ratio just above a power of two the roll-offs of two
+// filters add.
 // Polyphase decomposition reduces computation by processing only the needed
 // output phases. Cubic coefficient interpolation provides smooth sub-phase
 // transitions for excellent high-frequency THD performance.
@@ -289,7 +293,10 @@
 //   - Polyphase filter bank decomposition
 //   - Quality preset parameters and filter specifications
 //   - Integer phase arithmetic for polyphase interpolation
+//   - Decimation and anti-alias lowpass design (Kaiser beta, filter length and
+//     window of lsx_design_lpf)
 //
-// The Kaiser window filter design follows well-established DSP literature,
-// particularly the work of James Kaiser on optimal window functions.
+// The Kaiser window design of the upsampling and polyphase filters follows
+// well-established DSP literature, particularly the work of James Kaiser on
+// optimal window functions.
 package resampler

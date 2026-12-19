@@ -12,10 +12,13 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/tphakala/go-audio-resampler/internal/testutil"
 )
 
 // =============================================================================
@@ -276,6 +279,57 @@ func TestPassbandRipple_AllQualityPresets(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+// =============================================================================
+// TEST: Transition band response against libsoxr
+// =============================================================================
+
+// TestSoxrResponse_TransitionBand compares the gain of single tones across the
+// transition band with libsoxr's. The other comparisons stay in the passband,
+// so they cannot see a transition of the wrong width.
+func TestSoxrResponse_TransitionBand(t *testing.T) {
+	testCases := []struct {
+		inputRate  float64
+		outputRate float64
+		quality    Quality
+		tolerance  float64 // dB
+	}{
+		{48000, 24000, QualityLow, 0.1},
+		{48000, 44100, QualityLow, 1.0},
+		// Medium, High and VeryHigh have passband ends up to 0.006 of Nyquist
+		// from libsoxr's, which the steep part of the slope turns into 1 to 2 dB.
+		{48000, 44100, QualityMedium, 2.5},
+		{48000, 44100, QualityHigh, 1.5},
+		{48000, 44100, QualityVeryHigh, 1.5},
+	}
+	fractions := []float64{0.75, 0.80, 0.85, 0.90, 0.95, 0.97} // of the lower Nyquist
+
+	for _, tc := range testCases {
+		preset := qualityPresets[slices.IndexFunc(qualityPresets, func(p qualityPresetPair) bool {
+			return p.goQuality == tc.quality
+		})]
+		t.Run(fmt.Sprintf("%s/%.0f_to_%.0f", preset.name, tc.inputRate, tc.outputRate), func(t *testing.T) {
+			for _, fr := range fractions {
+				freq := fr * math.Min(tc.inputRate, tc.outputRate) / 2
+				soxrResult, err := runSoxrQualityTestWithPreset(t.Context(), tc.inputRate, tc.outputRate,
+					"tone:"+strconv.FormatFloat(freq, 'g', -1, 64), preset.soxrQuality)
+				if err != nil {
+					t.Skipf("soxr reference not available: %v", err)
+				}
+				want, ok := soxrResult["tone_level_db"]
+				if !ok || math.IsNaN(want) || math.IsInf(want, 0) {
+					t.Fatalf("soxr tool returned no finite tone level: %v", soxrResult)
+				}
+				got := testutil.ToneLevelDB(aaRun(t, tc.inputRate, tc.outputRate, tc.quality, freq), tc.outputRate, freq)
+				t.Logf("%.2f of Nyquist: SOXR %.2f dB, Go %.2f dB", fr, want, got)
+				if !(math.Abs(got-want) <= tc.tolerance) {
+					t.Errorf("gain at %.2f of Nyquist is %.2f dB, SOXR %.2f dB (tolerance %.1f dB)",
+						fr, got, want, tc.tolerance)
+				}
+			}
+		})
 	}
 }
 

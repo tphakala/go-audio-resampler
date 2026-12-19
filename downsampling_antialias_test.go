@@ -164,3 +164,36 @@ func TestNonIntegerDownsampling_Stereo_MeetsStopband(t *testing.T) {
 		t.Errorf("ResampleStereoFloat32 right channel alias level %.1f dB, want <= %.1f dB", got, -wantDB)
 	}
 }
+
+// TestDownsampling_NewAboveTwoToOne_RollOffsAdd pins the README figures for
+// ratios above 2:1: New chains 2:1 stages with a second downsampling filter, so
+// just above a power of two it attenuates more below the output Nyquist than
+// NewEngine, which uses one filter.
+func TestDownsampling_NewAboveTwoToOne_RollOffsAdd(t *testing.T) {
+	const (
+		fraction = 0.80 // of the output Nyquist, inside Low's transition band
+		tol      = 0.05 // dB; the README rounds to 0.1
+	)
+	for _, c := range []struct {
+		name    string
+		run     alignRunner
+		in, out float64
+		want    float64 // dB
+	}{
+		{"New", runNewMono, 48000, 23990, -4.2},
+		{"New", runNewMono, 96000, 44100, -2.2},
+		{"NewEngine", runEngine64, 48000, 23990, -2.1},
+	} {
+		t.Run(fmt.Sprintf("%s/%g_to_%g", c.name, c.in, c.out), func(t *testing.T) {
+			f := fraction * c.out / 2
+			n := int(math.Ceil(antiAliasOutSamples * c.in / c.out))
+			y, err := c.run(testutil.Sine(c.in, f, n), c.in, c.out, QualityLow, 0)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := testutil.ToneLevelDB(y, c.out, f); !(math.Abs(got-c.want) <= tol) {
+				t.Errorf("gain at %.2f of the output Nyquist %.2f dB, want %.1f dB", fraction, got, c.want)
+			}
+		})
+	}
+}

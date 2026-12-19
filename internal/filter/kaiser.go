@@ -44,6 +44,12 @@ const (
 //
 // The window is symmetric: w[i] = w[length-1-i]
 func KaiserWindow(length int, beta float64) []float64 {
+	return kaiserWindow(length, beta, 0)
+}
+
+// kaiserWindow is [KaiserWindow] with its edges rho samples beyond the first
+// and last tap.
+func kaiserWindow(length int, beta, rho float64) []float64 {
 	if length < 1 {
 		return []float64{}
 	}
@@ -68,7 +74,7 @@ func KaiserWindow(length int, beta float64) []float64 {
 
 	for n := range length {
 		// Calculate position relative to center: [-1, 1]
-		x := (float64(n) - alpha) / alpha
+		x := (float64(n) - alpha) / (alpha + rho)
 
 		// Kaiser window formula
 		arg := beta * math.Sqrt(1.0-x*x)
@@ -163,14 +169,16 @@ func DesignLowPassFilter(params FilterParams) ([]float64, error) {
 	// Calculate Kaiser β from desired attenuation
 	beta := mathutil.KaiserBeta(params.Attenuation)
 
-	// Generate Kaiser window
-	window := KaiserWindow(params.NumTaps, beta)
+	return windowedSinc(KaiserWindow(params.NumTaps, beta), params.CutoffFreq, params.Gain), nil
+}
 
-	// Generate windowed sinc function
-	filter := make([]float64, params.NumTaps)
-	center := float64(params.NumTaps-1) / windowNormalizationFactor
+// windowedSinc applies window to the ideal lowpass at cutoff (cycles per
+// sample) and scales the result to gain at DC.
+func windowedSinc(window []float64, cutoff, gain float64) []float64 {
+	filter := make([]float64, len(window))
+	center := float64(len(window)-1) / windowNormalizationFactor
 
-	for n := range params.NumTaps {
+	for n := range window {
 		// Calculate position relative to center
 		x := float64(n) - center
 
@@ -179,9 +187,9 @@ func DesignLowPassFilter(params FilterParams) ([]float64, error) {
 		var sincValue float64
 		if math.Abs(x) < sincZeroThreshold {
 			// Center tap value: 2 * cutoff frequency
-			sincValue = windowNormalizationFactor * params.CutoffFreq
+			sincValue = windowNormalizationFactor * cutoff
 		} else {
-			arg := windowNormalizationFactor * sincPiMultiplier * params.CutoffFreq * x
+			arg := windowNormalizationFactor * sincPiMultiplier * cutoff * x
 			sincValue = math.Sin(arg) / (sincPiMultiplier * x)
 		}
 
@@ -194,11 +202,55 @@ func DesignLowPassFilter(params FilterParams) ([]float64, error) {
 	sum := f64.Sum(filter)
 
 	if math.Abs(sum) > sincZeroThreshold {
-		scale := params.Gain / sum
+		scale := gain / sum
 		f64.Scale(filter, filter, scale)
 	}
 
-	return filter, nil
+	return filter
+}
+
+// DesignLowPassFilterBands designs a linear-phase lowpass from its band edges,
+// as libsoxr does (lsx_design_lpf in filter.c): flat up to passbandEnd and
+// stopped from stopbandBegin on, both in cycles per sample (0 to 0.5), with
+// unity gain at DC. The length is chosen from the edges and is always odd.
+//
+// attenuation is the stopband target in dB, from minCapAttenuation to
+// maxAttenuation. It is not a guaranteed minimum: the length comes from a fitted
+// formula, which can miss the target by several dB when stopbandBegin is close
+// to 0.5 or the transition is wide, and float64 rounding keeps the stopband
+// above about -290 dB.
+//
+// When the edges need more than soxrMaxTaps taps, the target is lowered, down to
+// minCapAttenuation, until the filter fits. That keeps both band edges, at the
+// cost of a shallower stopband and more passband ripple. Edges that do not fit
+// even then get a filter of soxrMaxTaps taps, whose transition reaches past
+// stopbandBegin.
+func DesignLowPassFilterBands(passbandEnd, stopbandBegin, attenuation float64) ([]float64, error) {
+	// Between adjacent floats the cutoff rounds onto one of the edges.
+	cutoff := halfFactor * (passbandEnd + stopbandBegin)
+	if !(passbandEnd > 0 && passbandEnd < cutoff && cutoff < stopbandBegin && stopbandBegin <= 0.5) {
+		return nil, fmt.Errorf("invalid band edges: passband end %g, stopband begin %g", passbandEnd, stopbandBegin)
+	}
+	if !(attenuation >= minCapAttenuation && attenuation <= maxAttenuation) {
+		return nil, fmt.Errorf("invalid attenuation: %g dB (must be in [%g, %d])", attenuation, minCapAttenuation, maxAttenuation)
+	}
+
+	trBw := soxrNyquistScale * (stopbandBegin - cutoff) // -6 dB point to stopband, Nyquist = 1
+	fc := soxrNyquistScale * cutoff
+
+	design := func(att float64) (taps int, beta float64) {
+		n, beta := mathutil.SoxrKaiserParams(att, fc, trBw)
+		// Round n-1 up to a multiple of the modulo.
+		return (n-1+soxrLengthModulo-1)/soxrLengthModulo*soxrLengthModulo + 1, beta
+	}
+	taps, beta := design(attenuation)
+	for taps > soxrMaxTaps && attenuation > minCapAttenuation {
+		attenuation = max(attenuation-capAttenuationStep, minCapAttenuation)
+		taps, beta = design(attenuation)
+	}
+
+	taps = min(taps, soxrMaxTaps)
+	return windowedSinc(kaiserWindow(taps, beta, soxrWindowRho), cutoff, 1.0), nil
 }
 
 // DesignLowPassFilterAuto designs a lowpass filter with automatic length calculation.
@@ -209,7 +261,8 @@ func DesignLowPassFilter(params FilterParams) ([]float64, error) {
 // Parameters:
 //
 //	cutoffFreq: Normalized cutoff frequency (0 to 0.5)
-//	transitionBW: Normalized transition bandwidth (0 to 0.5)
+//	transitionBW: Normalized transition bandwidth (0 to 0.5): the full width,
+//	              from the passband end to the stopband begin
 //	attenuation: Desired stopband attenuation in dB
 //	gain: Passband gain (typically 1.0)
 //

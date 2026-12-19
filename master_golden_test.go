@@ -5,6 +5,7 @@ package resampler
 
 import (
 	"bufio"
+	"flag"
 	"fmt"
 	"hash/fnv"
 	"math"
@@ -17,9 +18,9 @@ import (
 	"github.com/tphakala/simd/cpu"
 )
 
-// goldenFile holds output lengths and output checksums captured from the
-// code before output was time-aligned (golden_master.txt, one record per
-// line). Lines:
+// goldenFile holds output lengths captured from the code before output was
+// time-aligned and checksums of the current output (golden_master.txt, one
+// record per line). Lines:
 //
 //	len <path> <in> <out> <preset> <n> <count>
 //	sum <path> <in> <out> <preset> <n> <fnv64a of the output bits>
@@ -31,11 +32,17 @@ import (
 // skipped on others.
 //
 // The length records pin that alignment did not change how many samples a
-// stream produces. The checksum records pin that QualityQuick and unity
-// conversions, which were already aligned, are untouched, and that engine-path
-// upsampling and integer decimation keep their bits when the non-integer
-// downsampling pre-stage is redesigned (goldenSumFIRRatios).
+// stream produces. The checksum records pin the output bits, so a change that
+// is not meant to alter the audio shows up here. When a filter design changes
+// on purpose, regenerate them with -update-golden on amd64 and on arm64 in the
+// same change, and check that only the rows of that design differ.
 const goldenFile = "testdata/golden_master.txt"
+
+// updateGolden rewrites the checksum records of the running architecture
+// instead of comparing with them:
+//
+//	go test . -run TestOutputBits_MatchGolden -update-golden
+var updateGolden = flag.Bool("update-golden", false, "rewrite the output checksums of this architecture in "+goldenFile)
 
 var (
 	goldenLenRatios = [][2]float64{
@@ -53,11 +60,11 @@ var (
 		{44100, 48000}, {48000, 44100}, {48000, 16000}, {8000, 48000}, {384000, 256000},
 	}
 	goldenSumUnityRates = []float64{8000, 44100, 48000}
-	// goldenSumFIRRatios are the FIR-stage conversions that must stay
-	// bit-identical when the non-integer downsampling pre-stage is redesigned:
-	// engine-path upsampling and integer decimation. 48000 to 16000 is on the
-	// list for the engine paths only: New factors a 2:1 half-band stage first
-	// and hands the non-integer remainder to the engine, so its bits change.
+	// goldenSumFIRRatios are the FIR-stage conversions with pinned bits:
+	// upsampling and integer decimation. 48000 to 16000 is on the list for the
+	// engine paths only: New factors a 2:1 half-band stage first and hands the
+	// non-integer remainder to the engine, and non-integer downsampling is not
+	// pinned here.
 	goldenSumFIRRatios = [][2]float64{
 		{44100, 48000}, {8000, 48000}, {22050, 48000}, {48000, 96000},
 		{32000, 44100}, {44100, 64000},
@@ -230,8 +237,7 @@ func TestOutputLength_MatchesMaster(t *testing.T) {
 }
 
 // goldenSumRow is one (ratio, preset) pair whose output bits are pinned.
-// skipNew excludes the New(&Config) path for rows whose output on that path
-// is expected to change legitimately.
+// skipNew excludes the New(&Config) path for rows without a record on it.
 type goldenSumRow struct {
 	in, out float64
 	q       QualityPreset
@@ -271,11 +277,33 @@ func goamd64Fuses() bool {
 	return false
 }
 
-// TestQuickAndUnity_BitIdenticalToMaster pins the output bits of the
-// QualityQuick (cubic) preset and of unity conversions at every preset.
-// Both were already time-aligned, so aligning the FIR stages must not touch
-// them.
-func TestQuickAndUnity_BitIdenticalToMaster(t *testing.T) {
+// rewriteGolden replaces the values of the given keys in goldenFile and leaves
+// every other line as it is.
+func rewriteGolden(t *testing.T, values map[string]string) {
+	t.Helper()
+	data, err := os.ReadFile(goldenFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	lines := strings.Split(string(data), "\n")
+	for i, line := range lines {
+		sep := strings.LastIndexByte(line, ' ')
+		if sep < 0 {
+			continue
+		}
+		if v, ok := values[line[:sep]]; ok {
+			lines[i] = line[:sep+1] + v
+		}
+	}
+	if err := os.WriteFile(goldenFile, []byte(strings.Join(lines, "\n")), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// TestOutputBits_MatchGolden pins the output bits of the QualityQuick (cubic)
+// preset, of unity conversions at every preset, and of the FIR conversions in
+// goldenSumFIRRatios. With -update-golden it records them instead.
+func TestOutputBits_MatchGolden(t *testing.T) {
 	kind := "sum"
 	switch runtime.GOARCH {
 	case "amd64":
@@ -294,7 +322,11 @@ func TestQuickAndUnity_BitIdenticalToMaster(t *testing.T) {
 	// golden was captured with (measured on a CI runner with AVX-512: the FIR
 	// rows differ in the last bits while Quick and unity still match).
 	wide := runtime.GOARCH == "amd64" && cpu.X86.AVX512F
+	if *updateGolden && (fused || wide) {
+		t.Fatal("-update-golden on amd64 needs GOAMD64=v1 or v2 and a CPU without AVX-512")
+	}
 	golden := loadGolden(t)
+	updated := map[string]string{}
 	in := goldenSignal(goldenSumSize)
 	for _, row := range goldenSumRows() {
 		if fused && row.in != row.out {
@@ -322,9 +354,15 @@ func TestQuickAndUnity_BitIdenticalToMaster(t *testing.T) {
 			if !has {
 				t.Fatalf("%s: no golden row", key)
 			}
-			if got := fmt.Sprintf("%016x", goldenChecksum(out)); got != want {
+			got := fmt.Sprintf("%016x", goldenChecksum(out))
+			if *updateGolden {
+				updated[key] = got
+			} else if got != want {
 				t.Errorf("%s: output checksum %s, golden %s", key, got, want)
 			}
 		}
+	}
+	if *updateGolden {
+		rewriteGolden(t, updated)
 	}
 }

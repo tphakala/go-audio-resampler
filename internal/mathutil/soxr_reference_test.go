@@ -124,61 +124,22 @@ func TestEstimateFilterLength_SoxrReference(t *testing.T) {
 	}
 }
 
-// SoxrFilterTapCount calculates the number of filter taps using soxr's confirmed formula.
-//
-// From soxr filter.c lsx_kaiser_params:
-//
-//	att_factor = ((0.0007528358 - 1.577737e-05*beta)*beta + 0.6248022)*beta + 0.06186902
-//	num_taps = ceil(att_factor / tr_bw) + 1
-//
-// This gives ~541 taps for VHQ 96→48, which matches our current implementation.
-// The 7982 figure from earlier analysis may have been from polyphase decomposition.
-func SoxrFilterTapCount(att, trBw, beta float64) int {
-	// Polynomial coefficients from soxr filter.c
+// TestSoxrKaiserParams_VHQDecimation pins the length formula on libsoxr's VHQ
+// 96 to 48 kHz filter, which has 541 taps after rounding up to 1 mod 4.
+func TestSoxrKaiserParams_VHQDecimation(t *testing.T) {
 	const (
-		c3 = -1.577737e-05
-		c2 = 0.0007528358
-		c1 = 0.6248022
-		c0 = 0.06186902
+		att  = 174.58
+		trBw = 0.02175
 	)
-
-	var attFactor float64
-	if att >= 60 {
-		// soxr's polynomial formula for high attenuation
-		// att_factor = ((c3*beta + c2)*beta + c1)*beta + c0
-		attFactor = ((c3*beta+c2)*beta+c1)*beta + c0
-	} else {
-		// Kaiser's empirical formula for low attenuation
-		attFactor = (att - 7.95) / (2.285 * math.Pi * 2)
-	}
-
-	numTaps := int(math.Ceil(attFactor/trBw)) + 1
-
-	// Ensure odd number for symmetric filter
-	if numTaps%2 == 0 {
-		numTaps++
-	}
-
-	return numTaps
+	n, _ := SoxrKaiserParams(att, 0.5-trBw, trBw)
+	assert.Equal(t, 541, (n-1+3)/4*4+1, "unrounded length %d", n)
 }
 
-// TestSoxrFilterTapCount_Implementation verifies the soxr tap count formula.
-func TestSoxrFilterTapCount_Implementation(t *testing.T) {
-	// Test VHQ 96→48 case
-	// att = 174.58 dB, tr_bw = 0.02175, beta ≈ 17.4-18.4
-	att := 174.58
-	trBw := 0.02175
-	beta := KaiserBetaWithTrBw(att, trBw)
-
-	numTaps := SoxrFilterTapCount(att, trBw, beta)
-
-	// Confirmed from soxr analysis: polynomial gives ~541 taps
-	t.Logf("VHQ 96→48: att=%v, trBw=%v, beta=%v, numTaps=%d (soxr polynomial gives ~541)",
-		att, trBw, beta, numTaps)
-
-	// Should be close to 541 based on confirmed polynomial formula
-	assert.InDelta(t, 541.0, float64(numTaps), 50.0,
-		"VHQ 96→48 tap count should be ~541 from soxr polynomial")
+// TestSoxrKaiserParams_VanishingTransition checks that a transition too narrow
+// for any filter gives the length limit instead of overflowing int.
+func TestSoxrKaiserParams_VanishingTransition(t *testing.T) {
+	n, _ := SoxrKaiserParams(100, 0.5, 1e-300)
+	assert.Equal(t, soxrMaxLength, n)
 }
 
 // Filter parameter calculation for 96kHz→48kHz decimation

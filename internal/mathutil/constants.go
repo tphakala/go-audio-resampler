@@ -90,6 +90,17 @@ const (
 	kaiserFilterLengthMultiplier = 2.285 // Multiplier in Kaiser formula
 	kaiserFilterLengthPiFactor   = 2.0   // Factor for 2π in formula
 
+	// libsoxr's length formula (lsx_kaiser_params in filter.c): taps =
+	// ceil(k/trBw + 1) with k a cubic in beta from 60 dB up, and Kaiser's
+	// (att - 7.95) / (2.285 * 2 * pi) below.
+	soxrLengthCoeff0       = 0.06186902
+	soxrLengthCoeff1       = 0.6248022
+	soxrLengthCoeff2       = 0.0007528358
+	soxrLengthCoeff3       = -1.577737e-05
+	soxrLengthLowAttOffset = 7.95
+	soxrBetaTrBwScale      = 0.5     // lsx_kaiser_beta takes tr_bw*.5/Fc
+	soxrMaxLength          = 1 << 30 // far beyond any usable filter, fits a 32-bit int
+
 	// Filter length bounds
 	minFilterLength = 3    // Minimum filter length (taps)
 	maxFilterLength = 8191 // Maximum filter length (taps)
