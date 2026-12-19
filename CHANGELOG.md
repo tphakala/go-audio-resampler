@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- **Behaviour change: downsampling filters now roll off as libsoxr's do.**
+- **Behaviour change: each downsampling filter now rolls off as libsoxr's does.**
   Integer decimation and the anti-alias pre-stage of non-integer downsampling
   used a transition half as wide as libsoxr's, at about twice the taps. Both
   are now designed as libsoxr designs them (`lsx_design_lpf`), with the same
@@ -18,14 +18,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     `QualityQuick`. Content between a preset's passband end and the output
     Nyquist rolls off gradually instead of steeply: `NewEngine` Low is -3 dB at
     0.812 of the output Nyquist (was 0.824; libsoxr LQ 0.810) and High at 0.950
-    (was 0.953; libsoxr HQ 0.950). The passband below that and each preset's
-    stopband attenuation stay, as do upsampling, unity conversions and the
-    output length.
+    (was 0.953; libsoxr HQ 0.950). The passband below that, upsampling, unity
+    conversions and the output length stay. Each filter still meets its own
+    stopband target up to the length cap, with less margin on integer
+    decimation (High, 48000 to 24000: worst alias -127 dB, was -135).
+  - **`New` above 2:1.** For ratios above 2:1 that are not a power of two, `New`
+    runs 2:1 stages and then a second downsampling filter, so the roll-offs
+    add and the result can be steeper than libsoxr's. The effect is largest just
+    above 2:1: 48000 to 23990 at Low is -4.2 dB at 0.80 of the output Nyquist
+    (was -1.1; libsoxr -2.4) and -15.7 dB at 0.85 (was -19.6; libsoxr -8.3). At
+    96000 to 44100 it is -2.2 and -9.0 dB (libsoxr -2.2 and -8.1). `NewEngine`
+    uses one filter and is not affected.
   - **Latency falls.** `Latency()` and `GetLatency()` still match the measured
     startup deficit. `NewEngine`, High: 188 to 95 for 48000 to 24000 and 201 to
     112 for 48000 to 44100; on `New`, High, 48000 to 44100: 241 to 133.
-    Hard-coded `Latency()` values break. `GetInfo()` reports the shorter filter
-    and lower memory use.
+    Hard-coded `Latency()` values break. `GetInfo()` reports the lower latency
+    and memory use, and the shorter filter when the first stage is a non-integer
+    one; its `FilterLength` is 0 for integer decimation, as before.
   - **CPU cost falls** for these conversions. Measured with benchstat (10 runs):
     `BenchmarkProcessIntoFloat32_Warm_384to256_High` goes from 14.30 ms to
     8.87 ms on a Raspberry Pi 5 (-38 percent) and from 2.70 ms to 1.75 ms on an
