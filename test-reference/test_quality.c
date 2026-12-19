@@ -262,6 +262,11 @@ void measure_tone(double input_rate, double output_rate, double freq) {
 
     double level = tone_level_db(output, output_len, output_rate, freq);
     free(output);
+    if (!isfinite(level)) {
+        fprintf(stderr, "tone %.1f Hz has no finite level (output has %zu samples)\n",
+                freq, output_len);
+        exit(1);
+    }
 
     printf("# Tone Test Results\n");
     printf("# =================\n");

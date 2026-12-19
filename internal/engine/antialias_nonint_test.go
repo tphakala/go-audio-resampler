@@ -73,6 +73,10 @@ func aaWorstAlias(t *testing.T, inRate, outRate float64, q Quality) float64 {
 		y := aaRun(t, inRate, outRate, q, f)
 		worst = math.Max(worst, testutil.ToneLevelDB(y, outRate, testutil.FoldFrequency(f, outRate)))
 	}
+	// Output too short to measure reads -Inf, which would pass any upper limit.
+	if math.IsNaN(worst) || math.IsInf(worst, 0) {
+		t.Fatalf("no finite alias level for %g to %g: %g dB", inRate, outRate, worst)
+	}
 	return worst
 }
 

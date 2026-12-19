@@ -48,7 +48,7 @@ func TestNyquistLowpass_MeetsStopband(t *testing.T) {
 					t.Fatal(err)
 				}
 				worst := worstStopbandDB(st.coeffs, nyquistFraction/float64(factor))
-				if want := -qualityToAttenuation(qq.q); worst > want {
+				if want := -qualityToAttenuation(qq.q); !(worst <= want) || math.IsInf(worst, 0) {
 					t.Errorf("stopband response %.2f dB, want <= %.2f dB", worst, want)
 				}
 			})
@@ -111,11 +111,11 @@ func TestNyquistLowpass_PastCap(t *testing.T) {
 				t.Errorf("%d taps, want an odd length of at most %d", n, maxTaps)
 			}
 			stop := nyquistFraction / c.fn
-			if got := worstStopbandDB(coeffs, stop); got > c.stopband {
+			if got := worstStopbandDB(coeffs, stop); !(got <= c.stopband) {
 				t.Errorf("stopband response %.1f dB, want <= %.1f dB", got, c.stopband)
 			}
 			pass := qualityToPassbandEnd(QualityHigh) * stop
-			if got := responseDB(coeffs, pass); got < c.passband {
+			if got := responseDB(coeffs, pass); !(got >= c.passband) {
 				t.Errorf("gain at the passband end %.2f dB, want >= %.2f dB", got, c.passband)
 			}
 		})

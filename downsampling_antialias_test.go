@@ -191,7 +191,7 @@ func TestDownsampling_NewAboveTwoToOne_RollOffsAdd(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if got := testutil.ToneLevelDB(y, c.out, f); math.Abs(got-c.want) > tol {
+			if got := testutil.ToneLevelDB(y, c.out, f); !(math.Abs(got-c.want) <= tol) {
 				t.Errorf("gain at %.2f of the output Nyquist %.2f dB, want %.1f dB", fraction, got, c.want)
 			}
 		})
