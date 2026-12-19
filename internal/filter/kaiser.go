@@ -231,24 +231,30 @@ func windowedSinc(window []float64, cutoff, gain float64) []float64 {
 }
 
 // DesignLowPassFilterBands designs a linear-phase lowpass from its band edges,
-// as libsoxr does (lsx_design_lpf in filter.c): flat up to passbandEnd, at
-// least attenuation dB down from stopbandBegin on, both in cycles per sample
-// (0 to 0.5), with unity gain at DC. The length is chosen from the edges and is
-// always odd.
+// as libsoxr does (lsx_design_lpf in filter.c): flat up to passbandEnd and
+// stopped from stopbandBegin on, both in cycles per sample (0 to 0.5), with
+// unity gain at DC. The length is chosen from the edges and is always odd.
+//
+// attenuation is the stopband target in dB, from minCapAttenuation to
+// maxAttenuation. It is not a guaranteed minimum: the length comes from a fitted
+// formula, which can miss the target by several dB when stopbandBegin is close
+// to 0.5 or the transition is wide, and float64 rounding keeps the stopband
+// above about -290 dB.
 //
 // When the edges need more than soxrMaxTaps taps, the attenuation target is
 // lowered until the filter fits, which keeps both band edges. Cutting the
 // length and keeping the target instead would push the transition past
 // stopbandBegin.
 func DesignLowPassFilterBands(passbandEnd, stopbandBegin, attenuation float64) ([]float64, error) {
-	if !(passbandEnd > 0 && passbandEnd < stopbandBegin && stopbandBegin <= 0.5) {
+	// Between adjacent floats the cutoff rounds onto one of the edges.
+	cutoff := halfFactor * (passbandEnd + stopbandBegin)
+	if !(passbandEnd > 0 && passbandEnd < cutoff && cutoff < stopbandBegin && stopbandBegin <= 0.5) {
 		return nil, fmt.Errorf("invalid band edges: passband end %g, stopband begin %g", passbandEnd, stopbandBegin)
 	}
-	if !(attenuation >= 0 && attenuation <= maxAttenuation) {
-		return nil, fmt.Errorf("invalid attenuation: %g dB (must be in [0, %d])", attenuation, maxAttenuation)
+	if !(attenuation >= minCapAttenuation && attenuation <= maxAttenuation) {
+		return nil, fmt.Errorf("invalid attenuation: %g dB (must be in [%g, %d])", attenuation, minCapAttenuation, maxAttenuation)
 	}
 
-	cutoff := halfFactor * (passbandEnd + stopbandBegin)
 	trBw := soxrNyquistScale * (stopbandBegin - cutoff) // -6 dB point to stopband, Nyquist = 1
 	fc := soxrNyquistScale * cutoff
 

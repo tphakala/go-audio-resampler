@@ -273,7 +273,8 @@ func EstimateFilterLength(attenuation, transitionBW float64) int {
 // half the transition: from the -6 dB point to the stopband, as a fraction of
 // the Nyquist frequency. beta must come from [KaiserBetaWithTrBw]; the two
 // formulas are calibrated as a pair, and pairing this length with [KaiserBeta]
-// misses the stopband.
+// misses the stopband. attenuation must be above 7.95 dB and trBw positive;
+// the formula gives no usable length otherwise.
 func SoxrFilterLength(attenuation, beta, trBw float64) int {
 	k := (attenuation - soxrLengthLowAttOffset) / (kaiserFilterLengthMultiplier * kaiserFilterLengthPiFactor * math.Pi)
 	if attenuation >= kaiserAttPolynomial {

@@ -135,6 +135,12 @@ func TestSoxrFilterLength_VHQDecimation(t *testing.T) {
 	assert.Equal(t, 541, (n-1+3)/4*4+1, "unrounded length %d", n)
 }
 
+// TestSoxrFilterLength_VanishingTransition checks that a transition too narrow
+// for any filter gives the length limit instead of overflowing int.
+func TestSoxrFilterLength_VanishingTransition(t *testing.T) {
+	assert.Equal(t, soxrMaxLength, SoxrFilterLength(100, KaiserBetaWithTrBw(100, 0.05), 1e-300))
+}
+
 // Filter parameter calculation for 96kHz→48kHz decimation
 // This validates the normalization calculation against soxr
 var filterParamTestCases = []struct {

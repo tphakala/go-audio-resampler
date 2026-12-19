@@ -477,3 +477,32 @@ func BenchmarkComputeFrequencyResponse(b *testing.B) {
 		_ = ComputeFrequencyResponse(filter, testNumPoints1024)
 	}
 }
+
+// TestDesignLowPassFilterBands_RejectsInvalidInput checks that band edges and
+// targets the design cannot honour give an error instead of a filter.
+func TestDesignLowPassFilterBands_RejectsInvalidInput(t *testing.T) {
+	const att = 100.0
+	nan := math.NaN()
+	for _, tc := range []struct {
+		name            string
+		pass, stop, att float64
+	}{
+		{"swapped edges", 0.3, 0.2, att},
+		{"equal edges", 0.2, 0.2, att},
+		{"adjacent floats", math.Nextafter(0.25, 0), 0.25, att},
+		{"zero passband end", 0, 0.2, att},
+		{"stopband above Nyquist", 0.4, 0.51, att},
+		{"NaN passband end", nan, 0.2, att},
+		{"NaN stopband begin", 0.2, nan, att},
+		{"target below the window's range", 0.1, 0.2, 20},
+		{"target above the maximum", 0.1, 0.2, 501},
+		{"NaN target", 0.1, 0.2, nan},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := DesignLowPassFilterBands(tc.pass, tc.stop, tc.att)
+			assert.Error(t, err)
+		})
+	}
+	_, err := DesignLowPassFilterBands(0.4, 0.5, 21)
+	assert.NoError(t, err, "limits of the accepted range")
+}
