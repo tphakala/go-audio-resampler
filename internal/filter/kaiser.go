@@ -21,27 +21,6 @@ const (
 	// Window normalization
 	windowNormalizationFactor = 2.0
 
-	// halfFactor halves a band or a period.
-	halfFactor = 0.5
-	// soxrNyquistScale converts cycles per sample (Nyquist 0.5) to libsoxr's
-	// scale (Nyquist 1).
-	soxrNyquistScale = 2.0
-
-	// soxrWindowRho widens the Kaiser window by half a sample at each end, as
-	// libsoxr does for single-phase filters (rho in lsx_design_lpf). Its beta
-	// and length formulas assume it.
-	soxrWindowRho = 0.5
-	// soxrLengthModulo makes the length 1 mod 4, as libsoxr's dft_stage_init
-	// asks for (k = 4).
-	soxrLengthModulo = 4
-	// soxrMaxTaps is the longest length that is 1 mod 4 within maxFilterTaps.
-	soxrMaxTaps = (maxFilterTaps-1)/soxrLengthModulo*soxrLengthModulo + 1
-	// capAttenuationStep and minCapAttenuation drive the fallback for filters
-	// longer than the cap. Below 21 dB the window is already rectangular, so a
-	// lower target would only shorten the filter.
-	capAttenuationStep = 0.5
-	minCapAttenuation  = 21.0
-
 	// Sinc function constants
 	sincCenterTap     = 1.0
 	sincPiMultiplier  = math.Pi
@@ -249,7 +228,7 @@ func windowedSinc(window []float64, cutoff, gain float64) []float64 {
 func DesignLowPassFilterBands(passbandEnd, stopbandBegin, attenuation float64) ([]float64, error) {
 	// Between adjacent floats the cutoff rounds onto one of the edges.
 	cutoff := halfFactor * (passbandEnd + stopbandBegin)
-	if !(passbandEnd > 0 && passbandEnd < cutoff && cutoff < stopbandBegin && stopbandBegin <= 0.5) {
+	if !(passbandEnd > 0 && passbandEnd < cutoff && cutoff < stopbandBegin && stopbandBegin <= nyquistFrequency) {
 		return nil, fmt.Errorf("invalid band edges: passband end %g, stopband begin %g", passbandEnd, stopbandBegin)
 	}
 	if !(attenuation >= minCapAttenuation && attenuation <= maxAttenuation) {

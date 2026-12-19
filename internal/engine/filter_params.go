@@ -67,12 +67,6 @@ const (
 	attenuationHigh     = (bitsHigh + 1) * dbPerBit     // ~126 dB
 	attenuationVeryHigh = (bitsVeryHigh + 1) * dbPerBit // ~175 dB
 
-	// twoStageAttenuation is libsoxr's extra attenuation for a DFT stage
-	// followed by the polyphase stage, since both may add an alias at the limit
-	// (cr.c:359-363). Only the anti-alias pre-stage gets it here; the polyphase
-	// stage keeps the quality's own target.
-	twoStageAttenuation = dbPerBit
-
 	// Passband end frequency constants (Fp0) as fraction of Nyquist.
 	// libsoxr takes LQ's from a constant and computes the others from the
 	// precision (lsx_to_3dB); the values here are close to those, not equal.

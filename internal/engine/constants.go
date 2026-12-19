@@ -15,6 +15,12 @@ const (
 	cubicMemoryUsage = 64
 )
 
+// twoStageAttenuation is libsoxr's extra attenuation for a DFT stage
+// followed by the polyphase stage, since both may add an alias at the limit
+// (cr.c:359-363). Only the anti-alias pre-stage gets it here; the polyphase
+// stage keeps the quality's own target.
+const twoStageAttenuation = dbPerBit
+
 // linearPhaseDelayDivisor halves the span of a symmetric (linear-phase) FIR:
 // its group delay is (taps-1)/2 samples.
 const linearPhaseDelayDivisor = 2

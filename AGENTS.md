@@ -63,7 +63,7 @@ constants.go   Shared constants
 
 internal/engine/     resampler.go, dft_stage.go, polyphase.go, polyphase_stage.go, cubic.go, filter_params.go, stage_adapter.go
 internal/pipeline/   pipeline.go, buffer.go
-internal/filter/     kaiser.go
+internal/filter/     kaiser.go, constants.go
 internal/mathutil/   bessel.go, constants.go
 internal/simdops/    ops.go, polyphase_resample*.go and .s (amd64, arm64, other)
 
