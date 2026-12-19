@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Bumped `github.com/tphakala/simd` to v1.19.0 (from v1.13.0). On netbsd/amd64
+  the AVX and FMA kernels, this module's cubic kernel included, are no longer
+  used: NetBSD kernels without the July 2026 fix can corrupt the AVX registers
+  on a signal and give wrong output. (#104)
+
 ### Fixed
 
 - **Behaviour change: each downsampling filter now rolls off as libsoxr's does.**

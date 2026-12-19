@@ -7,11 +7,11 @@ require (
 	github.com/go-audio/wav v1.1.0
 	github.com/quasilyte/go-ruleguard/dsl v0.3.23
 	github.com/stretchr/testify v1.12.1
-	github.com/tphakala/simd v1.16.0
+	github.com/tphakala/simd v1.19.0
 )
 
 require (
 	github.com/go-audio/riff v1.0.0 // indirect
 	go.yaml.in/yaml/v3 v3.0.6 // indirect
-	golang.org/x/sys v0.50.0 // indirect
+	golang.org/x/sys v0.51.0 // indirect
 )
