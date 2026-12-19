@@ -25,10 +25,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - **`New` above 2:1.** For ratios above 2:1 that are not a power of two, `New`
     runs 2:1 stages and then a second downsampling filter, so the roll-offs
     add and the result can be steeper than libsoxr's. The effect is largest just
-    above 2:1: 48000 to 23990 at Low is -4.2 dB at 0.80 of the output Nyquist
-    (was -1.1; libsoxr -2.4) and -15.7 dB at 0.85 (was -19.6; libsoxr -8.3). At
-    96000 to 44100 it is -2.2 and -9.0 dB (libsoxr -2.2 and -8.1). `NewEngine`
-    uses one filter and is not affected.
+    above a power of two: 48000 to 23990 at Low is -4.2 dB at 0.80 of the output
+    Nyquist (was -1.1; libsoxr -2.4) and -15.7 dB at 0.85 (was -19.6; libsoxr
+    -8.3). At 96000 to 44100 it is -2.2 and -9.0 dB (libsoxr -2.2 and -8.1).
+    `NewEngine` uses one filter and is not affected.
   - **Latency falls.** `Latency()` and `GetLatency()` still match the measured
     startup deficit. `NewEngine`, High: 188 to 95 for 48000 to 24000 and 201 to
     112 for 48000 to 44100; on `New`, High, 48000 to 44100: 241 to 133.
