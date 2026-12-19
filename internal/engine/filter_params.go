@@ -183,8 +183,8 @@ func qualityToAttenuation(q Quality) float64 {
 
 // qualityToPassbandEnd returns the passband end frequency (Fp0) for quality level.
 // It is where the response starts to roll off, as a fraction of Nyquist (0-1
-// where 1 = Nyquist); the -3 dB point lies above it, at 0.81 for Low and about
-// 0.95 for the others in a downsampling filter.
+// where 1 = Nyquist). In a downsampling filter the -3 dB point lies above it, at
+// 0.81 for passbandLow and about 0.95 for the others.
 func qualityToPassbandEnd(q Quality) float64 {
 	switch q {
 	case QualityQuick, QualityLow:
