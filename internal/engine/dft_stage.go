@@ -460,9 +460,10 @@ func (s *DFTStage[F]) Reset() {
 // ratios like 96kHz→48kHz (2:1) or 192kHz→48kHz (4:1).
 //
 // The key insight from soxr is that for integer ratio downsampling:
-// - Use Fn = decimation_factor to normalize filter frequencies
-// - Filter cutoff is at output Nyquist (not input Nyquist)
-// - Aliases are down by the quality's attenuation
+//   - Use Fn = decimation_factor to normalize filter frequencies
+//   - Filter cutoff is at output Nyquist (not input Nyquist)
+//   - Aliases are down by the quality's attenuation, unless the filter reaches the
+//     tap cap (see [filter.DesignLowPassFilterBands])
 //
 // Type parameter F controls the precision of sample processing.
 type DFTDecimationStage[F simdops.Float] struct {
@@ -505,8 +506,9 @@ type DFTDecimationStage[F simdops.Float] struct {
 //	Fp = quality passband end / fn
 //	Fs = 1.0 / fn
 //
-// attenuation is the target in dB from Fs on. It is met unless the filter
-// would be longer than the design allows, see [filter.DesignLowPassFilterBands].
+// attenuation is the target in dB from Fs on. For fn of 2 and up it is met
+// unless the filter would be longer than the design allows, see
+// [filter.DesignLowPassFilterBands].
 func designNyquistLowpass(fn float64, quality Quality, attenuation float64) ([]float64, error) {
 	coeffs, err := filter.DesignLowPassFilterBands(
 		qualityToPassbandEnd(quality)/fn*nyquistFraction, nyquistFraction/fn, attenuation)
@@ -529,6 +531,9 @@ func designNyquistLowpass(fn float64, quality Quality, attenuation float64) ([]f
 //     output Nyquist of 24 kHz)
 //   - Aliases are down by the quality's attenuation, without the extra 6 dB of
 //     [NewDFTAntiAliasStage], since no other stage follows
+//
+// At large factors (from 44 for QualityHigh) the filter reaches the tap cap and
+// the attenuation is lower, see [filter.DesignLowPassFilterBands].
 func NewDFTDecimationStage[F simdops.Float](factor int, quality Quality) (*DFTDecimationStage[F], error) {
 	if factor < 1 {
 		return nil, fmt.Errorf("decimation factor must be >= 1: %d", factor)

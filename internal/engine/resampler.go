@@ -135,7 +135,8 @@ func NewResampler[F simdops.Float](inputRate, outputRate float64, quality Qualit
 		// - Non-integer ratios: 2x DFT pre-stage + polyphase filtering
 		//
 		// For integer ratios, the DFT decimation filter alone rejects
-		// everything above the output Nyquist by the quality's attenuation.
+		// everything above the output Nyquist by the quality's attenuation, up
+		// to the ratio its tap cap supports.
 		ioRatio := inputRate / outputRate // e.g., 2.0 for 96→48
 
 		if isIntegerRatio(ioRatio) && ioRatio >= 2.0 {

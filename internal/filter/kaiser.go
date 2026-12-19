@@ -241,9 +241,10 @@ func windowedSinc(window []float64, cutoff, gain float64) []float64 {
 // to 0.5 or the transition is wide, and float64 rounding keeps the stopband
 // above about -290 dB.
 //
-// When the edges need more than soxrMaxTaps taps, the attenuation target is
-// lowered until the filter fits, which keeps both band edges. Cutting the
-// length and keeping the target instead would push the transition past
+// When the edges need more than soxrMaxTaps taps, the target is lowered, down to
+// minCapAttenuation, until the filter fits. That keeps both band edges, at the
+// cost of a shallower stopband and more passband ripple. Edges that do not fit
+// even then get a filter of soxrMaxTaps taps, whose transition reaches past
 // stopbandBegin.
 func DesignLowPassFilterBands(passbandEnd, stopbandBegin, attenuation float64) ([]float64, error) {
 	// Between adjacent floats the cutoff rounds onto one of the edges.

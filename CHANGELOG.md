@@ -41,12 +41,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     i7-1260P (-35 percent); `BenchmarkProcessIntoFloat32_Warm_48to32`
     (`QualityMedium`) is 38 percent faster on both.
   - **Very large ratios.** A filter that would be longer than the cap (8189
-    taps, reached near 21:1 at High and 26:1 at Medium through `NewEngine`) now
-    gets a shallower stopband and keeps its transition, instead of being cut
-    short. `NewEngine` High at 34.8:1 (384000 to 11025) rejects aliases by
-    82 dB (was 42) and at 48:1 (384000 to 8000) by 117 dB (was 90). In a narrow
-    range just past the cap High is slightly worse: 126 dB at 21.9:1 (384000 to
-    17500), was 128.
+    taps) now gets a shallower stopband and keeps its transition, instead of
+    being cut short; only non-integer ratios above about 200:1 are still cut.
+    Through `NewEngine` the cap is reached near 21:1 at High and 26:1 at Medium,
+    and at 44:1 and 56:1 for integer ratios. `NewEngine` High at 34.8:1 (384000
+    to 11025) rejects aliases by 82 dB (was 42) and at 48:1 (384000 to 8000) by
+    117 dB (was 90). In a narrow range just past the cap High is slightly worse:
+    126 dB at 21.9:1 (384000 to 17500), was 128.
 - `New` no longer drops the rate change for conversions within 0.1% of 1:1 or
   of a power-of-two ratio at the Low, Medium, High and VeryHigh presets (for
   example 48000 to 47999, 48000 to 48040, 44100 to 44110, 48000 to 96050 and

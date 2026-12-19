@@ -227,10 +227,10 @@
 // 2:1 stages and a remainder, so for a ratio just above a power of two the
 // roll-offs of two filters add. The pre-stage filter grows with the
 // input/output ratio and is capped at 8189 taps, so the preset's stopband is only
-// guaranteed up to the ratio that cap supports. Beyond it the passband stays and
-// the stopband gets shallower (QualityHigh was measured meeting its stopband at
-// 17.4:1 and reaching -82 dB at 34.8:1); see the README section "Downsampling
-// anti-aliasing".
+// guaranteed up to the ratio that cap supports. Beyond it the stopband gets
+// shallower (QualityHigh was measured meeting its stopband at 17.4:1 and reaching
+// -82 dB at 34.8:1), and above about 100:1 the passband error grows too; see the
+// README section "Downsampling anti-aliasing".
 // Polyphase decomposition reduces computation by processing only the needed
 // output phases. Cubic coefficient interpolation provides smooth sub-phase
 // transitions for excellent high-frequency THD performance.
