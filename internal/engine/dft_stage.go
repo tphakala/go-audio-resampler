@@ -506,7 +506,8 @@ type DFTDecimationStage[F simdops.Float] struct {
 //	Fp = quality passband end / fn
 //	Fs = 1.0 / fn
 //
-// attenuation is the target in dB from Fs on. For fn of 2 and up it is met
+// attenuation is the target in dB from Fs on. With the targets the two
+// downsampling stages pass, the response is down by the quality's attenuation
 // unless the filter would be longer than the design allows, see
 // [filter.DesignLowPassFilterBands].
 func designNyquistLowpass(fn float64, quality Quality, attenuation float64) ([]float64, error) {
