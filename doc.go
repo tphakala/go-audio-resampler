@@ -223,9 +223,9 @@
 // Nyquist. Non-integer ratios (44.1kHz→48kHz) use a 2x DFT pre-stage combined
 // with a polyphase stage. When upsampling, the pre-stage is the anti-imaging
 // filter; when downsampling, it is the anti-alias lowpass at the output Nyquist
-// and the polyphase stage only interpolates. [New] splits a ratio above 2:1 into
-// 2:1 stages and a remainder, so for a ratio just above a power of two the
-// roll-offs of two filters add. The pre-stage filter grows with the
+// and the polyphase stage only interpolates. Except for [QualityQuick], [New]
+// splits a ratio above 2:1 into 2:1 stages and a remainder, so for a ratio just
+// above a power of two the roll-offs of two filters add. The pre-stage filter grows with the
 // input/output ratio and is capped at 8189 taps, so the preset's stopband is only
 // guaranteed up to the ratio that cap supports. Beyond it the stopband gets
 // shallower (QualityHigh was measured meeting its stopband at 17.4:1 and reaching
