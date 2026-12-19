@@ -124,21 +124,22 @@ func TestEstimateFilterLength_SoxrReference(t *testing.T) {
 	}
 }
 
-// TestSoxrFilterLength_VHQDecimation pins the length formula on libsoxr's VHQ
+// TestSoxrKaiserParams_VHQDecimation pins the length formula on libsoxr's VHQ
 // 96 to 48 kHz filter, which has 541 taps after rounding up to 1 mod 4.
-func TestSoxrFilterLength_VHQDecimation(t *testing.T) {
+func TestSoxrKaiserParams_VHQDecimation(t *testing.T) {
 	const (
 		att  = 174.58
 		trBw = 0.02175
 	)
-	n := SoxrFilterLength(att, KaiserBetaWithTrBw(att, trBw*0.5/(0.5-trBw)), trBw)
+	n, _ := SoxrKaiserParams(att, 0.5-trBw, trBw)
 	assert.Equal(t, 541, (n-1+3)/4*4+1, "unrounded length %d", n)
 }
 
-// TestSoxrFilterLength_VanishingTransition checks that a transition too narrow
+// TestSoxrKaiserParams_VanishingTransition checks that a transition too narrow
 // for any filter gives the length limit instead of overflowing int.
-func TestSoxrFilterLength_VanishingTransition(t *testing.T) {
-	assert.Equal(t, soxrMaxLength, SoxrFilterLength(100, KaiserBetaWithTrBw(100, 0.05), 1e-300))
+func TestSoxrKaiserParams_VanishingTransition(t *testing.T) {
+	n, _ := SoxrKaiserParams(100, 0.5, 1e-300)
+	assert.Equal(t, soxrMaxLength, n)
 }
 
 // Filter parameter calculation for 96kHz→48kHz decimation

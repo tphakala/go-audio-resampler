@@ -5,8 +5,6 @@ package filter
 
 // Constants of the band edge design ([DesignLowPassFilterBands]).
 const (
-	// nyquistFrequency is the highest frequency in cycles per sample.
-	nyquistFrequency = 0.5
 	// halfFactor halves a band or a period.
 	halfFactor = 0.5
 	// soxrNyquistScale converts cycles per sample (Nyquist 0.5) to libsoxr's

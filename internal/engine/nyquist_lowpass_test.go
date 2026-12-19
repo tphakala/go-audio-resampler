@@ -9,21 +9,29 @@ import (
 	"testing"
 )
 
-// worstStopbandDB returns the highest response in dB of the symmetric,
-// odd-length lowpass coeffs over points frequencies from stopbandBegin to span
-// times it (cycles per sample, Nyquist 0.5).
-func worstStopbandDB(coeffs []float64, stopbandBegin, span float64, points int) float64 {
+// responseDB returns the response in dB of the symmetric, odd-length lowpass
+// coeffs at f (cycles per sample, Nyquist 0.5).
+func responseDB(coeffs []float64, f float64) float64 {
 	center := len(coeffs) / 2
-	worst := 0.0
-	for p := range points {
-		f := stopbandBegin * (1 + (span-1)*float64(p)/float64(points-1))
-		amp := coeffs[center]
-		for k := 1; k <= center; k++ {
-			amp += 2 * coeffs[center+k] * math.Cos(2*math.Pi*f*float64(k))
-		}
-		worst = math.Max(worst, math.Abs(amp))
+	amp := coeffs[center]
+	for k := 1; k <= center; k++ {
+		amp += 2 * coeffs[center+k] * math.Cos(2*math.Pi*f*float64(k))
 	}
-	return 20 * math.Log10(worst)
+	return 20 * math.Log10(math.Abs(amp))
+}
+
+// worstStopbandDB returns the highest response in dB of coeffs from
+// stopbandBegin to 1.25 times it.
+func worstStopbandDB(coeffs []float64, stopbandBegin float64) float64 {
+	const (
+		span   = 0.25 // scanned width, relative to stopbandBegin
+		points = 2000
+	)
+	worst := math.Inf(-1)
+	for p := range points {
+		worst = math.Max(worst, responseDB(coeffs, stopbandBegin*(1+span*float64(p)/(points-1))))
+	}
+	return worst
 }
 
 // TestNyquistLowpass_MeetsStopband checks the decimation filter itself: its
@@ -31,10 +39,6 @@ func worstStopbandDB(coeffs []float64, stopbandBegin, span float64, points int) 
 // on. The scan is dense because the worst point is a narrow sidelobe next to
 // the band edge, which the tones of the alias tests can step over.
 func TestNyquistLowpass_MeetsStopband(t *testing.T) {
-	const (
-		span   = 1.25 // scanned band end, relative to the output Nyquist
-		points = 2000
-	)
 	for _, qq := range aaQualities {
 		for _, factor := range []int{2, 3, 4, 8} {
 			t.Run(fmt.Sprintf("%s/%d_to_1", qq.name, factor), func(t *testing.T) {
@@ -43,7 +47,7 @@ func TestNyquistLowpass_MeetsStopband(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				worst := worstStopbandDB(st.coeffs, nyquistFraction/float64(factor), span, points)
+				worst := worstStopbandDB(st.coeffs, nyquistFraction/float64(factor))
 				if want := -qualityToAttenuation(qq.q); worst > want {
 					t.Errorf("stopband response %.2f dB, want <= %.2f dB", worst, want)
 				}
@@ -99,7 +103,7 @@ func TestNyquistLowpass_PastCap(t *testing.T) {
 		{478, -14, -1.6},
 	} {
 		t.Run(fmt.Sprintf("fn_%g", c.fn), func(t *testing.T) {
-			coeffs, err := designNyquistLowpass(c.fn, QualityHigh, qualityToAttenuation(QualityHigh))
+			coeffs, err := designNyquistLowpass(c.fn, QualityHigh, 0)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -107,11 +111,11 @@ func TestNyquistLowpass_PastCap(t *testing.T) {
 				t.Errorf("%d taps, want an odd length of at most %d", n, maxTaps)
 			}
 			stop := nyquistFraction / c.fn
-			if got := worstStopbandDB(coeffs, stop, 1.25, 2000); got > c.stopband {
+			if got := worstStopbandDB(coeffs, stop); got > c.stopband {
 				t.Errorf("stopband response %.1f dB, want <= %.1f dB", got, c.stopband)
 			}
 			pass := qualityToPassbandEnd(QualityHigh) * stop
-			if got := worstStopbandDB(coeffs, pass, 1, 2); got < c.passband {
+			if got := responseDB(coeffs, pass); got < c.passband {
 				t.Errorf("gain at the passband end %.2f dB, want >= %.2f dB", got, c.passband)
 			}
 		})

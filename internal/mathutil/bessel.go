@@ -268,19 +268,20 @@ func EstimateFilterLength(attenuation, transitionBW float64) int {
 	return taps
 }
 
-// SoxrFilterLength returns the taps libsoxr gives a Kaiser-windowed lowpass
-// (lsx_kaiser_params in filter.c), before rounding to an odd length. trBw is
-// half the transition: from the -6 dB point to the stopband, as a fraction of
-// the Nyquist frequency. beta must come from [KaiserBetaWithTrBw]; the two
-// formulas are calibrated as a pair, and pairing this length with [KaiserBeta]
-// misses the stopband. attenuation must be above 7.95 dB and trBw positive;
-// the formula gives no usable length otherwise.
-func SoxrFilterLength(attenuation, beta, trBw float64) int {
+// SoxrKaiserParams returns the taps, before rounding to an odd length, and the
+// Kaiser beta libsoxr gives a windowed lowpass (lsx_kaiser_params in filter.c).
+// fc is the -6 dB point and trBw half the transition, from the -6 dB point to
+// the stopband, both as a fraction of the Nyquist frequency. The length and beta
+// formulas are calibrated as a pair: this length with [KaiserBeta] misses the
+// stopband. attenuation must be above 7.95 dB, fc and trBw positive; the length
+// formula gives no usable result otherwise.
+func SoxrKaiserParams(attenuation, fc, trBw float64) (taps int, beta float64) {
+	beta = KaiserBetaWithTrBw(attenuation, trBw*soxrBetaTrBwScale/fc)
 	k := (attenuation - soxrLengthLowAttOffset) / (kaiserFilterLengthMultiplier * kaiserFilterLengthPiFactor * math.Pi)
 	if attenuation >= kaiserAttPolynomial {
 		k = ((soxrLengthCoeff3*beta+soxrLengthCoeff2)*beta+soxrLengthCoeff1)*beta + soxrLengthCoeff0
 	}
 	// Bounded so that a vanishing trBw cannot overflow int, here or when the
 	// caller rounds the length up.
-	return int(min(math.Ceil(k/trBw+1), soxrMaxLength))
+	return int(min(math.Ceil(k/trBw+1), soxrMaxLength)), beta
 }

@@ -180,16 +180,14 @@ func TestDecimation96to48_AllPresets(t *testing.T) {
 			t.Logf("  Fp_norm=%.4f, Fs_norm=%.4f", FpNorm, FsNorm)
 			t.Logf("  tr_bw_norm=%.5f, Fc=%.5f", trBwNorm, Fc)
 
-			// Calculate Kaiser beta
-			beta := KaiserBetaWithTrBw(preset.Attenuation, trBwNorm)
+			// Length (before rounding) and Kaiser beta soxr would use
+			soxrTaps, beta := SoxrKaiserParams(preset.Attenuation, Fc, trBwNorm)
 			t.Logf("  attenuation=%.2f dB, beta=%.4f", preset.Attenuation, beta)
 
 			// Calculate filter length (using our formula)
 			numTaps := EstimateFilterLength(preset.Attenuation, trBwNorm)
 			t.Logf("  our numTaps=%d", numTaps)
 
-			// Calculate what soxr would use (VHQ uses att/tr_bw for narrow transitions)
-			soxrTaps := SoxrFilterLength(preset.Attenuation, beta, trBwNorm)
 			t.Logf("  soxr numTaps≈%d", soxrTaps)
 
 			// Validate parameters are reasonable

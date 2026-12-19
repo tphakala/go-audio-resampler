@@ -130,7 +130,7 @@ func NewDFTAntiAliasStage[F simdops.Float](factor int, fn float64, quality Quali
 	if !(fn > float64(factor)) {
 		return nil, fmt.Errorf("anti-alias stage fn must exceed the factor %d: %g", factor, fn)
 	}
-	coeffs, err := designNyquistLowpass(fn, quality, qualityToAttenuation(quality)+twoStageAttenuation)
+	coeffs, err := designNyquistLowpass(fn, quality, twoStageAttenuation)
 	if err != nil {
 		return nil, fmt.Errorf("failed to design anti-alias filter: %w", err)
 	}
@@ -459,11 +459,7 @@ func (s *DFTStage[F]) Reset() {
 // followed by decimation. This matches soxr's approach for integer downsample
 // ratios like 96kHz→48kHz (2:1) or 192kHz→48kHz (4:1).
 //
-// The key insight from soxr is that for integer ratio downsampling:
-//   - Use Fn = decimation_factor to normalize filter frequencies
-//   - Filter cutoff is at output Nyquist (not input Nyquist)
-//   - Aliases are down by the quality's attenuation, unless the filter reaches the
-//     tap cap (see [filter.DesignLowPassFilterBands])
+// See [NewDFTDecimationStage] for the filter design.
 //
 // Type parameter F controls the precision of sample processing.
 type DFTDecimationStage[F simdops.Float] struct {
@@ -506,13 +502,14 @@ type DFTDecimationStage[F simdops.Float] struct {
 //	Fp = quality passband end / fn
 //	Fs = 1.0 / fn
 //
-// attenuation is the target in dB from Fs on. With the targets the two
-// downsampling stages pass, the response is down by the quality's attenuation
-// unless the filter would be longer than the design allows, see
+// The target from Fs on is the quality's attenuation plus extraAttenuation (dB).
+// For the two downsampling stages the response is down by the quality's
+// attenuation unless the filter would be longer than the design allows, see
 // [filter.DesignLowPassFilterBands].
-func designNyquistLowpass(fn float64, quality Quality, attenuation float64) ([]float64, error) {
+func designNyquistLowpass(fn float64, quality Quality, extraAttenuation float64) ([]float64, error) {
 	coeffs, err := filter.DesignLowPassFilterBands(
-		qualityToPassbandEnd(quality)/fn*nyquistFraction, nyquistFraction/fn, attenuation)
+		qualityToPassbandEnd(quality)/fn*nyquistFraction, nyquistFraction/fn,
+		qualityToAttenuation(quality)+extraAttenuation)
 	if err != nil {
 		return nil, fmt.Errorf("failed to design lowpass at 1/%g of Nyquist: %w", fn, err)
 	}
@@ -547,7 +544,7 @@ func NewDFTDecimationStage[F simdops.Float](factor int, quality Quality) (*DFTDe
 		return &DFTDecimationStage[F]{factor: 1, ops: ops}, nil
 	}
 
-	coeffs, err := designNyquistLowpass(float64(factor), quality, qualityToAttenuation(quality))
+	coeffs, err := designNyquistLowpass(float64(factor), quality, 0)
 	if err != nil {
 		return nil, err
 	}

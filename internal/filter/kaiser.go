@@ -228,7 +228,7 @@ func windowedSinc(window []float64, cutoff, gain float64) []float64 {
 func DesignLowPassFilterBands(passbandEnd, stopbandBegin, attenuation float64) ([]float64, error) {
 	// Between adjacent floats the cutoff rounds onto one of the edges.
 	cutoff := halfFactor * (passbandEnd + stopbandBegin)
-	if !(passbandEnd > 0 && passbandEnd < cutoff && cutoff < stopbandBegin && stopbandBegin <= nyquistFrequency) {
+	if !(passbandEnd > 0 && passbandEnd < cutoff && cutoff < stopbandBegin && stopbandBegin <= 0.5) {
 		return nil, fmt.Errorf("invalid band edges: passband end %g, stopband begin %g", passbandEnd, stopbandBegin)
 	}
 	if !(attenuation >= minCapAttenuation && attenuation <= maxAttenuation) {
@@ -239,8 +239,7 @@ func DesignLowPassFilterBands(passbandEnd, stopbandBegin, attenuation float64) (
 	fc := soxrNyquistScale * cutoff
 
 	design := func(att float64) (taps int, beta float64) {
-		beta = mathutil.KaiserBetaWithTrBw(att, trBw*halfFactor/fc)
-		n := mathutil.SoxrFilterLength(att, beta, trBw)
+		n, beta := mathutil.SoxrKaiserParams(att, fc, trBw)
 		// Round n-1 up to a multiple of the modulo.
 		return (n-1+soxrLengthModulo-1)/soxrLengthModulo*soxrLengthModulo + 1, beta
 	}
@@ -250,7 +249,7 @@ func DesignLowPassFilterBands(passbandEnd, stopbandBegin, attenuation float64) (
 		taps, beta = design(attenuation)
 	}
 
-	taps = min(max(taps, minFilterTaps), soxrMaxTaps)
+	taps = min(taps, soxrMaxTaps)
 	return windowedSinc(kaiserWindow(taps, beta, soxrWindowRho), cutoff, 1.0), nil
 }
 

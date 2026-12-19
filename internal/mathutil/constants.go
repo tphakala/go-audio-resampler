@@ -98,6 +98,7 @@ const (
 	soxrLengthCoeff2       = 0.0007528358
 	soxrLengthCoeff3       = -1.577737e-05
 	soxrLengthLowAttOffset = 7.95
+	soxrBetaTrBwScale      = 0.5     // lsx_kaiser_beta takes tr_bw*.5/Fc
 	soxrMaxLength          = 1 << 30 // far beyond any usable filter, fits a 32-bit int
 
 	// Filter length bounds

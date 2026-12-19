@@ -13,7 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Integer decimation and the anti-alias pre-stage of non-integer downsampling
   used a transition half as wide as libsoxr's, at about twice the taps. Both
   are now designed as libsoxr designs them (`lsx_design_lpf`), with the same
-  filter length for the same band edges. (#NNN)
+  filter length for the same band edges. (#99)
   - **What changes:** the output of every downsampling conversion except
     `QualityQuick`. Content between a preset's passband end and the output
     Nyquist rolls off gradually instead of steeply: `NewEngine` Low is -3 dB at
