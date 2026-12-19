@@ -104,8 +104,8 @@ func TestResamplerLargeInputs_DFTChunked(t *testing.T) {
 
 	outDecim, err := rDecim.Process(largeInput64)
 	require.NoError(t, err)
-	// Aligned decimation prefills (751-1)/2 = 375 zeros, so the stage sees
-	// 5375 samples: (5375 - 751 + 1) = 4625 filter positions, every second
-	// one output: ceil(4625 / 2) = 2313 output samples
-	assert.Len(t, outDecim, 2313)
+	// Aligned decimation prefills (381-1)/2 = 190 zeros, so the stage sees
+	// 5190 samples: (5190 - 381 + 1) = 4810 filter positions, every second
+	// one output: 4810 / 2 = 2405 output samples
+	assert.Len(t, outDecim, 2405)
 }

@@ -239,29 +239,27 @@ func TestGetLatency_FallbackWithoutStartupDeficit(t *testing.T) {
 // antiAliasLatency pins Latency() (engine path) and GetLatency() (New path)
 // for the conversions whose latency changed when non-integer downsampling
 // gained its anti-alias pre-stage: the pre-stage is as long as the quality's
-// stopband needs at the target Nyquist, so Medium and above grow to about
-// 150 to 530 output samples and Low shrinks. eng is -1 where the engine path
-// decimates by an integer and did not change. Values were recorded from the
-// implementation and are cross-checked against the measured deficit by the
-// MatchesMeasuredDeficit tests above and by TestStartupDeficit_EqualsGroupDelay
-// in internal/engine.
+// stopband needs at the target Nyquist. eng is -1 where the engine path
+// decimates by an integer. Values were recorded from the implementation and
+// are cross-checked against the measured deficit by the MatchesMeasuredDeficit
+// tests above and by TestStartupDeficit_EqualsGroupDelay in internal/engine.
 var antiAliasLatency = []struct {
 	in, out  float64
 	q        QualityPreset
 	eng, cfg int
 }{
-	{48000, 44100, QualityLow, 48, 48},
-	{48000, 44100, QualityMedium, 154, 48},
-	{48000, 44100, QualityHigh, 201, 241},
-	{48000, 44100, QualityVeryHigh, 201, 319},
-	{384000, 256000, QualityLow, 46, 46},
-	{384000, 256000, QualityMedium, 152, 46},
-	{384000, 256000, QualityHigh, 198, 245},
-	{384000, 256000, QualityVeryHigh, 198, 323},
-	{48000, 16000, QualityLow, -1, 73},
-	{48000, 16000, QualityMedium, -1, 73},
-	{48000, 16000, QualityHigh, -1, 397},
-	{48000, 16000, QualityVeryHigh, -1, 526},
+	{48000, 44100, QualityLow, 30, 30},
+	{48000, 44100, QualityMedium, 86, 30},
+	{48000, 44100, QualityHigh, 112, 133},
+	{48000, 44100, QualityVeryHigh, 112, 173},
+	{384000, 256000, QualityLow, 28, 28},
+	{384000, 256000, QualityMedium, 84, 28},
+	{384000, 256000, QualityHigh, 110, 138},
+	{384000, 256000, QualityVeryHigh, 110, 177},
+	{48000, 16000, QualityLow, -1, 42},
+	{48000, 16000, QualityMedium, -1, 42},
+	{48000, 16000, QualityHigh, -1, 215},
+	{48000, 16000, QualityVeryHigh, -1, 281},
 }
 
 // TestLatency_NonIntegerDownsampling_PinnedValues pins the exact latencies of

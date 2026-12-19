@@ -67,12 +67,19 @@ const (
 	attenuationHigh     = (bitsHigh + 1) * dbPerBit     // ~126 dB
 	attenuationVeryHigh = (bitsVeryHigh + 1) * dbPerBit // ~175 dB
 
+	// twoStageAttenuation is libsoxr's extra attenuation for a DFT stage
+	// followed by the polyphase stage, since both may add an alias at the limit
+	// (cr.c:359-363). Only the anti-alias pre-stage gets it here; the polyphase
+	// stage keeps the quality's own target.
+	twoStageAttenuation = dbPerBit
+
 	// Passband end frequency constants (Fp0) as fraction of Nyquist.
-	// Values derived from soxr's quality-spec.h and lsx_to_3dB calculations.
-	passbandLow      = 0.67625 // soxr's lq_bw0 = 1385/2048 (FP exact)
-	passbandMedium   = 0.91    // soxr's MQ from lsx_to_3dB
-	passbandHigh     = 0.912   // soxr's HQ passband
-	passbandVeryHigh = 0.913   // soxr's VHQ passband
+	// libsoxr takes LQ's from a constant and computes the others from the
+	// precision (lsx_to_3dB); the values here are close to those, not equal.
+	passbandLow      = 0.67625 // soxr's LQ: 1385/2048 = 0.67627
+	passbandMedium   = 0.91    // soxr's MQ: 0.9159
+	passbandHigh     = 0.912   // soxr's HQ: 0.9137
+	passbandVeryHigh = 0.913   // soxr's VHQ: 0.9113
 
 	// Filter cutoff frequency constants.
 	nyquistFraction    = 0.5  // Half the sample rate (Nyquist)
@@ -175,8 +182,9 @@ func qualityToAttenuation(q Quality) float64 {
 }
 
 // qualityToPassbandEnd returns the passband end frequency (Fp0) for quality level.
-// This is the -3dB frequency as a fraction of Nyquist (0-1 where 1 = Nyquist).
-// Values are derived from soxr's quality-spec.h and lsx_to_3dB calculations.
+// It is where the response starts to roll off, as a fraction of Nyquist (0-1
+// where 1 = Nyquist); the -3 dB point lies above it, at 0.81 for Low and about
+// 0.95 for the others in a downsampling filter.
 func qualityToPassbandEnd(q Quality) float64 {
 	switch q {
 	case QualityQuick, QualityLow:

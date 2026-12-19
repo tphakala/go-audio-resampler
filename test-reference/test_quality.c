@@ -3,6 +3,7 @@
  *
  * Measures various audio quality metrics:
  * - Passband ripple (gain flatness of 20 tones across the passband)
+ * - Gain of a single tone
  * - THD (Total Harmonic Distortion)
  * - SNR (Signal-to-Noise Ratio)
  * - Impulse response characteristics
@@ -13,6 +14,7 @@
  * test_type:
  *   ripple[:band]  Passband gain flatness of 20 tones up to band times the
  *                  lower Nyquist (default band 0.9)
+ *   tone:1000   - Gain of a unit sine at 1000 Hz (fractions of a Hz allowed)
  *   thd:1000    - THD at 1000 Hz
  *   snr:1000    - SNR with 1000 Hz test tone
  *   impulse     - Impulse response analysis
@@ -237,6 +239,37 @@ void measure_ripple(double input_rate, double output_rate, double band_frac) {
     printf("# max_deviation = %.6f dB\n", max_gain);
     printf("# min_deviation = %.6f dB\n", min_gain);
     printf("# ripple = %.6f dB\n", max_gain - min_gain);
+}
+
+/*
+ * Measure the gain of one unit sine, read with tone_level_db at the same
+ * frequency in the output. Used for points in the transition band.
+ */
+void measure_tone(double input_rate, double output_rate, double freq) {
+    double *input = malloc(QUALITY_SAMPLES * sizeof(double));
+    for (size_t i = 0; i < QUALITY_SAMPLES; i++) {
+        input[i] = sin(2.0 * M_PI * freq * i / input_rate);
+    }
+
+    size_t output_len;
+    double *output = resample_soxr(input, QUALITY_SAMPLES, input_rate, output_rate, &output_len);
+    free(input);
+
+    if (!output) {
+        fprintf(stderr, "Resampling failed\n");
+        exit(1);
+    }
+
+    double level = tone_level_db(output, output_len, output_rate, freq);
+    free(output);
+
+    printf("# Tone Test Results\n");
+    printf("# =================\n");
+    printf("# quality = %s\n", get_quality_name());
+    printf("# input_rate = %.0f\n", input_rate);
+    printf("# output_rate = %.0f\n", output_rate);
+    printf("# tone_freq = %.6f\n", freq);
+    printf("# tone_level_db = %.6f dB\n", level);
 }
 
 /* Measure THD */
@@ -512,6 +545,7 @@ int main(int argc, char *argv[]) {
         fprintf(stderr, "Usage: %s <input_rate> <output_rate> <test_type> [quality]\n", argv[0]);
         fprintf(stderr, "\nTest types:\n");
         fprintf(stderr, "  ripple[:band]  Passband gain flatness of 20 tones up to band times the lower Nyquist (default 0.9)\n");
+        fprintf(stderr, "  tone:1000    - Gain of a unit sine at 1000 Hz (fractions of a Hz allowed)\n");
         fprintf(stderr, "  thd:1000     - THD at 1000 Hz\n");
         fprintf(stderr, "  snr:1000     - SNR with 1000 Hz tone\n");
         fprintf(stderr, "  impulse      - Impulse response analysis\n");
@@ -544,6 +578,15 @@ int main(int argc, char *argv[]) {
             return 1;
         }
         measure_ripple(input_rate, output_rate, band);
+    } else if (strncmp(test_type, "tone:", 5) == 0) {
+        char *end = NULL;
+        double freq = strtod(test_type + 5, &end);
+        if (end == test_type + 5 || *end != '\0' ||
+            !(freq > 0.0 && freq < input_rate / 2.0 && freq < output_rate / 2.0)) {
+            fprintf(stderr, "Invalid tone frequency: %s (want Hz in (0, lower Nyquist))\n", test_type + 5);
+            return 1;
+        }
+        measure_tone(input_rate, output_rate, freq);
     } else if (strncmp(test_type, "thd:", 4) == 0) {
         double test_freq = atof(test_type + 4);
         measure_thd(input_rate, output_rate, test_freq);

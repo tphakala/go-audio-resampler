@@ -117,9 +117,10 @@ const minAntiAliasFactor = 2
 // Fs1 /= Fn1) for the layout this port always uses, a factor-2 pre-stage
 // followed by an arbitrary-ratio polyphase stage that only rejects images.
 //
-// The lowpass uses the same recipe as [NewDFTDecimationStage]
-// ([designDecimationLowpass]), so the passband edge matches the integer
-// decimation path and the stopband meets the quality's attenuation. The
+// The lowpass uses the same band edges as [NewDFTDecimationStage]
+// ([designNyquistLowpass]), so the passband edge matches the integer
+// decimation path. Its attenuation target is [twoStageAttenuation] above the
+// quality's, because the polyphase stage after it adds aliases of its own. The
 // half-band fast path of [newDFTStageFromCoeffs] does not engage because this
 // filter is not half-band (the detection returns false on its own).
 func NewDFTAntiAliasStage[F simdops.Float](factor int, fn float64, quality Quality) (*DFTStage[F], error) {
@@ -129,7 +130,7 @@ func NewDFTAntiAliasStage[F simdops.Float](factor int, fn float64, quality Quali
 	if !(fn > float64(factor)) {
 		return nil, fmt.Errorf("anti-alias stage fn must exceed the factor %d: %g", factor, fn)
 	}
-	coeffs, err := designDecimationLowpass(fn, quality)
+	coeffs, err := designNyquistLowpass(fn, quality, qualityToAttenuation(quality)+twoStageAttenuation)
 	if err != nil {
 		return nil, fmt.Errorf("failed to design anti-alias filter: %w", err)
 	}
@@ -461,7 +462,7 @@ func (s *DFTStage[F]) Reset() {
 // The key insight from soxr is that for integer ratio downsampling:
 // - Use Fn = decimation_factor to normalize filter frequencies
 // - Filter cutoff is at output Nyquist (not input Nyquist)
-// - This achieves 150+ dB anti-aliasing attenuation
+// - Aliases are down by the quality's attenuation
 //
 // Type parameter F controls the precision of sample processing.
 type DFTDecimationStage[F simdops.Float] struct {
@@ -493,52 +494,24 @@ type DFTDecimationStage[F simdops.Float] struct {
 	fed bool
 }
 
-// designDecimationLowpass designs the lowpass used by the decimation recipe
-// (always in float64 for precision). fn is soxr's Fn: the factor by which the
-// stage's input Nyquist is divided to place the stopband at the output
-// Nyquist. The result is the prototype in forward order.
+// designNyquistLowpass designs a linear-phase lowpass that stops everything
+// from 1/fn of the stage's Nyquist on (always in float64 for precision). fn is
+// soxr's Fn: the stage's Nyquist divided by the Nyquist to protect, which is
+// the factor for integer decimation. The result is the prototype in forward
+// order.
 //
-// soxr filter design for decimation (from SOXR_FILTER_ANALYSIS.md):
+// The band edges are soxr's (cr.c:383-387), divided by fn:
 //
-//	Fn = max(preL, preM) = factor (for pure decimation, preL=1, preM=factor)
-//	Fp = quality passband end (relative to input Nyquist before normalization)
-//	Fs = 1.0 (stopband at output Nyquist, relative to input Nyquist)
+//	Fp = quality passband end / fn
+//	Fs = 1.0 / fn
 //
-// After normalization by Fn:
-//
-//	Fp_norm = Fp / Fn
-//	Fs_norm = 1.0 / Fn
-//
-// In our filter design convention (0.5 = Nyquist of the current rate):
-// cutoff = (Fs_norm - trBW) * 0.5, so for Fn=2 the cutoff sits just below
-// 50% of the INPUT Nyquist, which is the OUTPUT Nyquist.
-func designDecimationLowpass(fn float64, quality Quality) ([]float64, error) {
-	// soxrFp: Passband end (relative to input Nyquist = 1.0)
-	// soxrFs: Stopband start (at input Nyquist = output Nyquist after decimation)
-	soxrFp := qualityToPassbandEnd(quality)
-	soxrFs := 1.0
-
-	// Normalize by Fn
-	FpNorm := soxrFp / fn
-	FsNorm := soxrFs / fn
-
-	// Transition bandwidth
-	trBW := transitionBandwidthHalf * (FsNorm - FpNorm)
-
-	// Cutoff frequency (in our normalization where 0.5 = Nyquist)
-	// soxr: Fc = Fs_norm - tr_bw
-	Fc := FsNorm - trBW
-
-	// Convert to our filter design convention (0.5 = Nyquist)
-	cutoff := Fc * nyquistFraction // Scale to 0-0.5 range
-
-	attenuation := qualityToAttenuation(quality)
-
-	// Use auto filter design with transition bandwidth scaled to our convention
-	transitionBW := trBW * nyquistFraction // Scale to 0-0.5 range
-	coeffs, err := filter.DesignLowPassFilterAuto(cutoff, transitionBW, attenuation, 1.0)
+// attenuation is the target in dB from Fs on. It is met unless the filter
+// would be longer than the design allows, see [filter.DesignLowPassFilterBands].
+func designNyquistLowpass(fn float64, quality Quality, attenuation float64) ([]float64, error) {
+	coeffs, err := filter.DesignLowPassFilterBands(
+		qualityToPassbandEnd(quality)/fn*nyquistFraction, nyquistFraction/fn, attenuation)
 	if err != nil {
-		return nil, fmt.Errorf("failed to design decimation filter: %w", err)
+		return nil, fmt.Errorf("failed to design lowpass at 1/%g of Nyquist: %w", fn, err)
 	}
 	return coeffs, nil
 }
@@ -547,13 +520,15 @@ func designDecimationLowpass(fn float64, quality Quality) ([]float64, error) {
 //
 // This implements soxr's approach for integer downsampling ratios:
 //   - Design filter with Fn = factor (normalization to output Nyquist)
-//   - Fp = 0.913 (passband at 91.3% of output Nyquist)
+//   - Fp = the quality's passband end (0.676 to 0.913 of output Nyquist)
 //   - Fs = 1.0 (stopband starts at output Nyquist)
 //   - After filtering, decimate by taking every 'factor'-th sample
 //
 // For 96kHz→48kHz (factor=2):
-//   - Filter cutoff at ~22 kHz (just below output Nyquist of 24 kHz)
-//   - Achieves 150+ dB anti-aliasing attenuation
+//   - Filter cutoff (-6 dB) at about 23 kHz, 20 kHz for QualityLow (below the
+//     output Nyquist of 24 kHz)
+//   - Aliases are down by the quality's attenuation, without the extra 6 dB of
+//     [NewDFTAntiAliasStage], since no other stage follows
 func NewDFTDecimationStage[F simdops.Float](factor int, quality Quality) (*DFTDecimationStage[F], error) {
 	if factor < 1 {
 		return nil, fmt.Errorf("decimation factor must be >= 1: %d", factor)
@@ -566,7 +541,7 @@ func NewDFTDecimationStage[F simdops.Float](factor int, quality Quality) (*DFTDe
 		return &DFTDecimationStage[F]{factor: 1, ops: ops}, nil
 	}
 
-	coeffs, err := designDecimationLowpass(float64(factor), quality)
+	coeffs, err := designNyquistLowpass(float64(factor), quality, qualityToAttenuation(quality))
 	if err != nil {
 		return nil, err
 	}

@@ -189,7 +189,7 @@ func TestDecimation96to48_AllPresets(t *testing.T) {
 			t.Logf("  our numTaps=%d", numTaps)
 
 			// Calculate what soxr would use (VHQ uses att/tr_bw for narrow transitions)
-			soxrTaps := SoxrFilterTapCount(preset.Attenuation, trBwNorm, beta)
+			soxrTaps := SoxrFilterLength(preset.Attenuation, beta, trBwNorm)
 			t.Logf("  soxr numTaps≈%d", soxrTaps)
 
 			// Validate parameters are reasonable

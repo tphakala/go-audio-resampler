@@ -143,7 +143,8 @@ func KaiserBeta(attenuation float64) float64 {
 // Parameters:
 //
 //	attenuation: Desired stopband attenuation in dB
-//	trBw: Transition bandwidth (normalized)
+//	trBw: libsoxr's tr_bw*.5/Fc: a quarter of the passband-to-stopband width
+//	      divided by the cutoff (-6 dB) frequency, both on the same scale
 //
 // Returns:
 //
@@ -265,4 +266,20 @@ func EstimateFilterLength(attenuation, transitionBW float64) int {
 	}
 
 	return taps
+}
+
+// SoxrFilterLength returns the taps libsoxr gives a Kaiser-windowed lowpass
+// (lsx_kaiser_params in filter.c), before rounding to an odd length. trBw is
+// half the transition: from the -6 dB point to the stopband, as a fraction of
+// the Nyquist frequency. beta must come from [KaiserBetaWithTrBw]; the two
+// formulas are calibrated as a pair, and pairing this length with [KaiserBeta]
+// misses the stopband.
+func SoxrFilterLength(attenuation, beta, trBw float64) int {
+	k := (attenuation - soxrLengthLowAttOffset) / (kaiserFilterLengthMultiplier * kaiserFilterLengthPiFactor * math.Pi)
+	if attenuation >= kaiserAttPolynomial {
+		k = ((soxrLengthCoeff3*beta+soxrLengthCoeff2)*beta+soxrLengthCoeff1)*beta + soxrLengthCoeff0
+	}
+	// Bounded so that a vanishing trBw cannot overflow int, here or when the
+	// caller rounds the length up.
+	return int(min(math.Ceil(k/trBw+1), soxrMaxLength))
 }

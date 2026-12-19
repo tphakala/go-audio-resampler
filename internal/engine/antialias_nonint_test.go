@@ -134,7 +134,7 @@ func TestPassbandEdge_NonIntegerDownsampling_MatchesDecimationPath(t *testing.T)
 		minusPt1dB  = -0.1
 		minus100dB  = -100.0
 		lowEdgeMin  = 0.81
-		lowEdgeMax  = 0.84
+		lowEdgeMax  = 0.82
 		highEdgeMin = 0.945
 		highEdgeMax = 0.960
 	)
@@ -182,23 +182,35 @@ func TestPassbandEdge_NonIntegerDownsampling_MatchesDecimationPath(t *testing.T)
 }
 
 // TestAntiAliasing_NonIntegerDownsampling_RatioLimit pins the ratio limit the
-// README, doc.go and CHANGELOG quote: the pre-stage filter is capped at 8191
-// taps, and the measured stopband holds up to 17.4:1 for High and Medium. The
-// shortfall beyond the cap (34.8:1) is documented but deliberately not
-// asserted, so cascading 2:1 stages can lift it without touching this test.
+// README and doc.go quote. Medium and High meet their stopband up to 17.4:1.
+// The VeryHigh pre-stage reaches the 8189-tap cap near 15:1, where the design
+// lowers its attenuation target and keeps the band edges. Cutting the filter
+// to the cap instead would widen the transition past the target Nyquist and
+// leave the 17.4:1 row near -100 dB. The levels at 34.8:1 are documented but
+// deliberately not asserted, so cascading 2:1 stages can improve them without
+// touching this test.
 func TestAntiAliasing_NonIntegerDownsampling_RatioLimit(t *testing.T) {
 	if testing.Short() {
 		t.Skip("large-ratio filters are long; skipped in -short mode")
 	}
-	for _, rr := range [][2]float64{{352800, 32000}, {384000, 22050}} {
-		for _, q := range []Quality{QualityMedium, QualityHigh} {
-			t.Run(fmt.Sprintf("%v/%g_to_%g", q, rr[0], rr[1]), func(t *testing.T) {
-				t.Parallel()
-				worst := aaWorstAlias(t, rr[0], rr[1], q)
-				if want := -qualityToAttenuation(q); worst > want {
-					t.Errorf("alias level %.1f dB at %.1f:1, want <= %.1f dB", worst, rr[0]/rr[1], want)
-				}
-			})
-		}
+	for _, c := range []struct {
+		in, out float64
+		q       Quality
+		want    float64
+	}{
+		{352800, 32000, QualityMedium, -qualityToAttenuation(QualityMedium)},
+		{352800, 32000, QualityHigh, -qualityToAttenuation(QualityHigh)},
+		{352800, 32000, QualityVeryHigh, -qualityToAttenuation(QualityVeryHigh)},
+		{384000, 22050, QualityMedium, -qualityToAttenuation(QualityMedium)},
+		{384000, 22050, QualityHigh, -qualityToAttenuation(QualityHigh)},
+		{384000, 22050, QualityVeryHigh, -150}, // past the cap
+	} {
+		t.Run(fmt.Sprintf("%v/%g_to_%g", c.q, c.in, c.out), func(t *testing.T) {
+			t.Parallel()
+			worst := aaWorstAlias(t, c.in, c.out, c.q)
+			if worst > c.want {
+				t.Errorf("alias level %.1f dB at %.1f:1, want <= %.1f dB", worst, c.in/c.out, c.want)
+			}
+		})
 	}
 }

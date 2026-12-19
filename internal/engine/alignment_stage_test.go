@@ -111,15 +111,12 @@ func dftProtoLen(t *testing.T, factor int, q Quality) int {
 // antiAliasProtoLen returns the length of the prototype filter
 // NewDFTAntiAliasStage designs for soxr's Fn1 = fn, computed from the
 // documented recipe (Fp = qualityToPassbandEnd, Fs = 1, both divided by fn,
-// transition = transitionBandwidthHalf * (Fs - Fp), cutoff = Fs - transition)
-// rather than from the
-// stage's fields.
+// twoStageAttenuation above the quality's own attenuation) rather than from
+// the stage's fields.
 func antiAliasProtoLen(t *testing.T, fn float64, q Quality) int {
 	t.Helper()
-	fp := qualityToPassbandEnd(q) / fn
-	fs := 1.0 / fn
-	tr := transitionBandwidthHalf * (fs - fp)
-	coeffs, err := filter.DesignLowPassFilterAuto((fs-tr)*nyquistFraction, tr*nyquistFraction, qualityToAttenuation(q), 1.0)
+	coeffs, err := filter.DesignLowPassFilterBands(
+		qualityToPassbandEnd(q)/fn*nyquistFraction, nyquistFraction/fn, qualityToAttenuation(q)+twoStageAttenuation)
 	if err != nil {
 		t.Fatal(err)
 	}
