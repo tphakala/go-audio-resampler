@@ -153,9 +153,13 @@ func (s *StageAdapter[F]) GetPhases() int {
 	return 0
 }
 
-// GetSIMDInfo returns the SIMD kernel tier the float32 and float64 paths use,
-// or "" when they run the pure-Go fallbacks.
+// GetSIMDInfo returns the SIMD tier of the dot product and convolution kernels
+// (see simdops.SIMDInfo), or "" when they run in pure Go. It is also "" for the
+// cubic stage and for a 1:1 passthrough, which do not use them.
 func (s *StageAdapter[F]) GetSIMDInfo() string {
+	if s.cubicStage != nil || (s.preStage != nil && s.preStage.factor == 1) {
+		return ""
+	}
 	return simdops.SIMDInfo()
 }
 

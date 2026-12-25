@@ -6,6 +6,8 @@ package engine
 import (
 	"math"
 	"testing"
+
+	"github.com/tphakala/go-audio-resampler/internal/simdops"
 )
 
 // TestStageAdapterFloat32_ProcessZeroCopy verifies the float32 adapter fallback
@@ -64,6 +66,32 @@ func TestStageAdapter_GetMemoryUsage_CubicBranch(t *testing.T) {
 	want := r.cubicStage.GetMemoryUsage()
 	if got := adapter.GetMemoryUsage(); got != want {
 		t.Errorf("GetMemoryUsage() = %d, want %d (cubic branch)", got, want)
+	}
+}
+
+// GetSIMDInfo names a tier only when the wrapped resampler has a FIR stage: the
+// cubic stage and the 1:1 passthrough run no simd kernel.
+func TestStageAdapter_GetSIMDInfo_NoSIMDStages(t *testing.T) {
+	cases := []struct {
+		name    string
+		in, out float64
+		quality Quality
+		want    string
+	}{
+		{"cubic", 44100, 48000, QualityQuick, ""},
+		{"passthrough", 48000, 48000, QualityHigh, ""},
+		{"decimation only", 96000, 48000, QualityHigh, simdops.SIMDInfo()},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			r, err := NewResampler[float64](tc.in, tc.out, tc.quality)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := NewStageAdapter(r).GetSIMDInfo(); got != tc.want {
+				t.Errorf("GetSIMDInfo() = %q, want %q", got, tc.want)
+			}
+		})
 	}
 }
 
