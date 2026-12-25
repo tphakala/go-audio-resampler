@@ -39,6 +39,17 @@ jobs:
           check-latest: true
       - name: Run tests
         run: go test ./...
+      # The run above covers only the runner's own SIMD tier. SIMD_DISABLE makes
+      # simd pick a lower one: avx512 gives AVX+FMA, which the amd64 golden rows
+      # were captured with, avx gives SSE2, and all gives pure Go. The variable is
+      # not part of Go's test cache key, hence -count=1.
+      - name: Run SIMD and golden tests on the lower tiers
+        if: matrix.os == 'ubuntu-latest'
+        run: |
+          for off in avx512 avx all; do
+            echo "SIMD_DISABLE=$off"
+            SIMD_DISABLE=$off go test -count=1 -run 'SIMD|TestOutputBits_MatchGolden' . ./internal/engine ./internal/simdops
+          done
 
   soxr:
     name: libsoxr comparison
