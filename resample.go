@@ -321,7 +321,8 @@ type Info struct {
 	// SIMDEnabled indicates if SIMD optimizations are active.
 	SIMDEnabled bool
 
-	// SIMDType describes the SIMD instruction set in use.
+	// SIMDType describes the SIMD instruction set in use, or is "none" when
+	// SIMDEnabled is false.
 	SIMDType string
 }
 

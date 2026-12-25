@@ -6,7 +6,6 @@ package engine
 import (
 	"github.com/tphakala/go-audio-resampler/internal/pipeline"
 	"github.com/tphakala/go-audio-resampler/internal/simdops"
-	"github.com/tphakala/simd/cpu"
 )
 
 // Constants for stage adapter calculations.
@@ -154,9 +153,14 @@ func (s *StageAdapter[F]) GetPhases() int {
 	return 0
 }
 
-// GetSIMDInfo returns SIMD optimization info.
+// GetSIMDInfo returns the SIMD tier of the dot product and convolution kernels
+// (see simdops.SIMDInfo), or "" when they run in pure Go. It is also "" for the
+// cubic stage and for a 1:1 passthrough, which do not use them.
 func (s *StageAdapter[F]) GetSIMDInfo() string {
-	return cpu.Info()
+	if s.cubicStage != nil || (s.preStage != nil && s.preStage.factor == 1) {
+		return ""
+	}
+	return simdops.SIMDInfo()
 }
 
 // ProcessZeroCopy processes input with zero-copy semantics on the float64 path.

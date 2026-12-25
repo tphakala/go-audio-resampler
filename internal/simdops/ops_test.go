@@ -7,7 +7,35 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/tphakala/simd/cpu"
 )
+
+func TestSIMDInfo(t *testing.T) {
+	cases := []struct {
+		name       string
+		x86, arm64 cpu.Features
+		want       string
+	}{
+		{name: "no features", want: ""},
+		{name: "sse2", x86: cpu.Features{SSE2: true}, want: "AMD64 SSE2"},
+		{name: "avx without fma", x86: cpu.Features{SSE2: true, AVX: true}, want: "AMD64 SSE2"},
+		{name: "avx+fma", x86: cpu.Features{SSE2: true, AVX: true, FMA: true}, want: "AMD64 AVX+FMA"},
+		{name: "avx-512f without vl", x86: cpu.Features{SSE2: true, AVX: true, FMA: true, AVX512F: true}, want: "AMD64 AVX+FMA"},
+		{name: "avx-512", x86: cpu.Features{SSE2: true, AVX: true, FMA: true, AVX512F: true, AVX512VL: true}, want: "AMD64 AVX-512"},
+		{name: "neon", arm64: cpu.Features{NEON: true}, want: "ARM64 NEON"},
+		{name: "neon+fp16", arm64: cpu.Features{NEON: true, FP16: true}, want: "ARM64 NEON"},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			assert.Equal(t, tc.want, simdInfo(tc.x86, tc.arm64))
+		})
+	}
+}
+
+func TestSIMDInfoUsesHostFeatures(t *testing.T) {
+	assert.Equal(t, simdInfo(cpu.X86, cpu.ARM64), SIMDInfo())
+}
 
 func TestOpsFor(t *testing.T) {
 	ops32 := For[float32]()

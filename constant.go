@@ -470,6 +470,7 @@ func (r *constantRateResampler) GetInfo() Info {
 	info := Info{
 		Algorithm: "multi-stage",
 		Latency:   r.GetLatency(),
+		SIMDType:  "none",
 	}
 
 	// Calculate total memory usage

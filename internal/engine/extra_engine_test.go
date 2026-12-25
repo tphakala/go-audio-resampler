@@ -8,6 +8,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"github.com/tphakala/go-audio-resampler/internal/simdops"
+	"github.com/tphakala/simd/cpu"
 )
 
 func TestCubicStageGetters(t *testing.T) {
@@ -34,7 +36,7 @@ func TestStageAdapterGetters(t *testing.T) {
 	assert.Positive(t, sa.GetMemoryUsage())
 	assert.Positive(t, sa.GetFilterLength())
 	assert.Positive(t, sa.GetPhases())
-	assert.NotNil(t, sa.GetSIMDInfo())
+	assert.Equal(t, simdops.SIMDInfo(), sa.GetSIMDInfo())
 
 	// DFT pre-stage but no polyphase
 	r2, err := NewResampler[float64](22050, 44100, QualityHigh)
@@ -44,6 +46,20 @@ func TestStageAdapterGetters(t *testing.T) {
 	assert.Positive(t, sa2.GetMemoryUsage())
 	assert.Positive(t, sa2.GetFilterLength())
 	assert.Equal(t, 0, sa2.GetPhases())
+}
+
+// TestStageAdapterGetSIMDInfo_IntegerOnlySIMD emulates linux/arm, where simd has
+// integer kernels but the float kernels are pure Go. On an AVX+FMA host cpu.Info
+// returns the same string as GetSIMDInfo, so the flags are cleared to tell them
+// apart. Not parallel: it changes simd's package-level flags.
+func TestStageAdapterGetSIMDInfo_IntegerOnlySIMD(t *testing.T) {
+	x86, arm64, arm := cpu.X86, cpu.ARM64, cpu.ARM
+	t.Cleanup(func() { cpu.X86, cpu.ARM64, cpu.ARM = x86, arm64, arm })
+	cpu.X86, cpu.ARM64, cpu.ARM = cpu.Features{}, cpu.Features{}, cpu.Features{ARMv6: true}
+
+	r, err := NewResampler[float64](44100, 48000, QualityHigh)
+	require.NoError(t, err)
+	assert.Empty(t, NewStageAdapter(r).GetSIMDInfo())
 }
 
 func TestResamplerProcessZeroCopy(t *testing.T) {

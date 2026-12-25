@@ -4,10 +4,12 @@
 package resampler
 
 import (
+	"cmp"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"github.com/tphakala/go-audio-resampler/internal/simdops"
 )
 
 func TestConvenienceConstructors(t *testing.T) {
@@ -200,6 +202,31 @@ func (d *dummyResampler) Flush() ([]float64, error)                             
 func (d *dummyResampler) Reset()                                                  {}
 func (d *dummyResampler) GetRatio() float64                                       { return 1.0 }
 func (d *dummyResampler) GetLatency() int                                         { return 42 }
+
+func TestGetInfoSIMD(t *testing.T) {
+	firTier := cmp.Or(simdops.SIMDInfo(), "none")
+	cases := []struct {
+		name    string
+		in, out float64
+		preset  QualityPreset
+		want    string
+	}{
+		{"fir stage", 44100, 48000, QualityHigh, firTier},
+		{"cubic stage runs no simd kernel", 44100, 48000, QualityQuick, "none"},
+		{"unity has no stages", 48000, 48000, QualityHigh, "none"},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			r, err := New(&Config{InputRate: tc.in, OutputRate: tc.out, Channels: 1, Quality: QualitySpec{Preset: tc.preset}})
+			require.NoError(t, err)
+
+			info := GetInfo(r)
+			assert.Equal(t, tc.want, info.SIMDType)
+			assert.Equal(t, tc.want != "none", info.SIMDEnabled)
+		})
+	}
+}
 
 func TestStubStage(t *testing.T) {
 	s := &stubStage{
