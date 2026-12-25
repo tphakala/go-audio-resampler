@@ -16,6 +16,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `GetInfo()` now reports SIMD only when the float32/float64 kernels this
+  module uses are active. On 32-bit ARM it no longer claims SIMD from simd's
+  integer kernels, and scalar builds report `SIMDEnabled` false with
+  `SIMDType` "none" instead of treating "Generic (no SIMD)" as enabled. The
+  golden checksum test also skips its FIR rows on amd64 hosts without
+  AVX+FMA (and refuses `-update-golden` there) instead of failing where simd
+  uses its SSE2 or Go kernels. (#106)
 - **Behaviour change: each downsampling filter now rolls off as libsoxr's does.**
   Integer decimation and the anti-alias pre-stage of non-integer downsampling
   used a transition half as wide as libsoxr's, at about twice the taps. Both
