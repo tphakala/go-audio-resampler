@@ -9,8 +9,6 @@
 package simdops
 
 import (
-	"runtime"
-
 	"github.com/tphakala/simd/cpu"
 	"github.com/tphakala/simd/f32"
 	"github.com/tphakala/simd/f64"
@@ -102,38 +100,38 @@ func For[F Float]() *Ops[F] {
 	}
 }
 
-// SIMDInfo describes the SIMD kernels the float32 and float64 operations use,
-// or returns "" when they run the pure-Go fallbacks. It names only the kernels
-// f32, f64 and this package actually dispatch to: simd's cpu.Info also reports
-// integer kernels such as ARMv6 on linux/arm, where these float paths stay
-// pure Go, and spells out scalar tiers that are not SIMD.
+// Kernel tiers SIMDInfo reports.
+const (
+	TierAVX512 = "AMD64 AVX-512"
+	TierAVXFMA = "AMD64 AVX+FMA"
+	TierSSE2   = "AMD64 SSE2"
+	TierNEON   = "ARM64 NEON"
+)
+
+// SIMDInfo names the SIMD tier of the float32 and float64 dot product and
+// convolution kernels, or returns "" when they run in pure Go. simd's cpu.Info
+// does not fit here: it also reports features these kernels never use (the ARMv6
+// integer kernels on linux/arm, FP16 on arm64) and describes scalar hosts in
+// words.
 func SIMDInfo() string {
-	return simdInfo(runtime.GOARCH, cpu.X86, cpu.ARM64)
+	return simdInfo(cpu.X86, cpu.ARM64)
 }
 
-// simdInfo maps an architecture and its detected features to the dispatch tier
-// f32 and f64 select. It mirrors their bindHostTier switches so the reported
-// tier cannot drift from the kernels that run.
-func simdInfo(goarch string, x86, arm64 cpu.Features) string {
-	switch goarch {
-	case "amd64":
-		switch {
-		case x86.AVX512F && x86.AVX512VL:
-			return "AMD64 AVX-512"
-		case x86.AVX && x86.FMA:
-			return "AMD64 AVX+FMA"
-		case x86.AVX:
-			return "AMD64 AVX"
-		case x86.SSE2:
-			return "AMD64 SSE2"
-		}
-	case "arm64":
-		switch {
-		case arm64.NEON && arm64.FP16:
-			return "ARM64 NEON+FP16"
-		case arm64.NEON:
-			return "ARM64 NEON"
-		}
+// simdInfo maps detected features to that tier. simd fills x86 only on amd64 and
+// arm64 only on arm64, so the features alone identify the architecture. simd does
+// not export the tier it selected, so this copies the dispatch conditions of f32
+// and f64; check it against them when simd is bumped. AVX without FMA is SSE2
+// here because both packages run their SSE2 dot product on such hosts.
+func simdInfo(x86, arm64 cpu.Features) string {
+	switch {
+	case x86.AVX512F && x86.AVX512VL:
+		return TierAVX512
+	case x86.AVX && x86.FMA:
+		return TierAVXFMA
+	case x86.SSE2:
+		return TierSSE2
+	case arm64.NEON:
+		return TierNEON
 	}
 	return ""
 }

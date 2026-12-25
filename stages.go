@@ -131,7 +131,6 @@ type stubStage struct {
 	filterLength int
 	phases       int
 	name         string
-	simdInfo     string
 }
 
 func (s *stubStage) Process(input []float64) ([]float64, error) {
@@ -186,7 +185,7 @@ func (s *stubStage) GetPhases() int {
 }
 
 func (s *stubStage) GetSIMDInfo() string {
-	return s.simdInfo
+	return ""
 }
 
 // Ensure implementations satisfy the interface

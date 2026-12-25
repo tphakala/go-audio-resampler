@@ -4,6 +4,7 @@
 package resampler
 
 import (
+	"cmp"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -202,43 +203,28 @@ func (d *dummyResampler) Reset()                                                
 func (d *dummyResampler) GetRatio() float64                                       { return 1.0 }
 func (d *dummyResampler) GetLatency() int                                         { return 42 }
 
-func TestGetInfoSIMDGenericPath(t *testing.T) {
-	for _, simd := range []string{"", "Generic (no SIMD)", "AMD64 (scalar)", "ARM64 (no SIMD)"} {
-		stage := &stubStage{ratio: 1, simdInfo: simd}
-		r := &constantRateResampler{
-			ratio:    1,
-			channels: []*channelResampler{{stages: []Stage{stage}}},
-		}
-
-		info := GetInfo(r)
-		assert.False(t, info.SIMDEnabled, "SIMD info %q", simd)
-		assert.Equal(t, "none", info.SIMDType, "SIMD info %q", simd)
-	}
-}
-
-func TestGetInfoSIMDActiveStage(t *testing.T) {
-	stage := &stubStage{ratio: 1, simdInfo: "AMD64 AVX+FMA"}
-	r := &constantRateResampler{
-		ratio:    1,
-		channels: []*channelResampler{{stages: []Stage{stage}}},
+func TestGetInfoSIMD(t *testing.T) {
+	firTier := cmp.Or(simdops.SIMDInfo(), "none")
+	cases := []struct {
+		name    string
+		in, out float64
+		preset  QualityPreset
+		want    string
+	}{
+		{"fir stage", 44100, 48000, QualityHigh, firTier},
+		{"cubic stage runs no simd kernel", 44100, 48000, QualityQuick, "none"},
+		{"unity has no stages", 48000, 48000, QualityHigh, "none"},
 	}
 
-	info := GetInfo(r)
-	assert.True(t, info.SIMDEnabled)
-	assert.Equal(t, "AMD64 AVX+FMA", info.SIMDType)
-}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			r, err := New(&Config{InputRate: tc.in, OutputRate: tc.out, Channels: 1, Quality: QualitySpec{Preset: tc.preset}})
+			require.NoError(t, err)
 
-func TestGetInfoSIMDMatchesRuntimeKernels(t *testing.T) {
-	r, err := NewSimple(44100, 48000)
-	require.NoError(t, err)
-
-	info := GetInfo(r)
-	want := simdops.SIMDInfo()
-	assert.Equal(t, want != "", info.SIMDEnabled)
-	if want == "" {
-		assert.Equal(t, "none", info.SIMDType)
-	} else {
-		assert.Equal(t, want, info.SIMDType)
+			info := GetInfo(r)
+			assert.Equal(t, tc.want, info.SIMDType)
+			assert.Equal(t, tc.want != "none", info.SIMDEnabled)
+		})
 	}
 }
 

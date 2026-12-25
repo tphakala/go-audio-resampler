@@ -4,7 +4,6 @@
 package simdops
 
 import (
-	"runtime"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -12,52 +11,30 @@ import (
 )
 
 func TestSIMDInfo(t *testing.T) {
-	sse2 := cpu.Features{SSE2: true}
-	avx := cpu.Features{SSE2: true, AVX: true}
-	avx512FWithoutVL := cpu.Features{SSE2: true, AVX: true, FMA: true, AVX512F: true}
-	avx512 := cpu.Features{SSE2: true, AVX: true, FMA: true, AVX512F: true, AVX512VL: true}
-
 	cases := []struct {
-		name  string
-		arch  string
-		x86   cpu.Features
-		arm64 cpu.Features
-		want  string
+		name       string
+		x86, arm64 cpu.Features
+		want       string
 	}{
-		{"amd64 scalar", "amd64", cpu.Features{}, cpu.Features{}, ""},
-		{"amd64 sse2", "amd64", sse2, cpu.Features{}, "AMD64 SSE2"},
-		{"amd64 avx without fma", "amd64", avx, cpu.Features{}, "AMD64 AVX"},
-		{"amd64 avx+fma", "amd64", cpu.Features{SSE2: true, AVX: true, FMA: true}, cpu.Features{}, "AMD64 AVX+FMA"},
-		{"amd64 avx-512", "amd64", avx512, cpu.Features{}, "AMD64 AVX-512"},
-		{"amd64 avx-512f without vl uses avx+fma", "amd64", avx512FWithoutVL, cpu.Features{}, "AMD64 AVX+FMA"},
-		{"arm64 generic", "arm64", cpu.Features{}, cpu.Features{}, ""},
-		{"arm64 neon", "arm64", cpu.Features{}, cpu.Features{NEON: true}, "ARM64 NEON"},
-		{"arm64 neon+fp16", "arm64", cpu.Features{}, cpu.Features{NEON: true, FP16: true}, "ARM64 NEON+FP16"},
-		// ARMv6 integer kernels (cpu.ARM.ARMv6) are not consulted: the float
-		// operations are pure Go on 32-bit ARM even where simd reports them.
-		{"arm has no float kernels", "arm", cpu.Features{ARMv6: true}, cpu.Features{NEON: true}, ""},
-		{"386 generic", "386", sse2, cpu.Features{}, ""},
-		{"riscv64 generic", "riscv64", cpu.Features{}, cpu.Features{}, ""},
+		{name: "no features", want: ""},
+		{name: "sse2", x86: cpu.Features{SSE2: true}, want: "AMD64 SSE2"},
+		{name: "avx without fma", x86: cpu.Features{SSE2: true, AVX: true}, want: "AMD64 SSE2"},
+		{name: "avx+fma", x86: cpu.Features{SSE2: true, AVX: true, FMA: true}, want: "AMD64 AVX+FMA"},
+		{name: "avx-512f without vl", x86: cpu.Features{SSE2: true, AVX: true, FMA: true, AVX512F: true}, want: "AMD64 AVX+FMA"},
+		{name: "avx-512", x86: cpu.Features{SSE2: true, AVX: true, FMA: true, AVX512F: true, AVX512VL: true}, want: "AMD64 AVX-512"},
+		{name: "neon", arm64: cpu.Features{NEON: true}, want: "ARM64 NEON"},
+		{name: "neon+fp16", arm64: cpu.Features{NEON: true, FP16: true}, want: "ARM64 NEON"},
 	}
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			assert.Equal(t, tc.want, simdInfo(tc.arch, tc.x86, tc.arm64))
+			assert.Equal(t, tc.want, simdInfo(tc.x86, tc.arm64))
 		})
 	}
 }
 
-func TestSIMDInfoMatchesRuntimeKernels(t *testing.T) {
-	info := SIMDInfo()
-	switch runtime.GOARCH {
-	case "amd64":
-		active := (cpu.X86.AVX512F && cpu.X86.AVX512VL) || cpu.X86.AVX || cpu.X86.SSE2
-		assert.Equal(t, active, info != "")
-	case "arm64":
-		assert.Equal(t, cpu.ARM64.NEON, info != "")
-	default:
-		assert.Empty(t, info)
-	}
+func TestSIMDInfoUsesHostFeatures(t *testing.T) {
+	assert.Equal(t, simdInfo(cpu.X86, cpu.ARM64), SIMDInfo())
 }
 
 func TestOpsFor(t *testing.T) {

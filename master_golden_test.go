@@ -15,7 +15,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/tphakala/simd/cpu"
+	"github.com/tphakala/go-audio-resampler/internal/simdops"
 )
 
 // goldenFile holds output lengths captured from the code before output was
@@ -304,11 +304,16 @@ func rewriteGolden(t *testing.T, values map[string]string) {
 // preset, of unity conversions at every preset, and of the FIR conversions in
 // goldenSumFIRRatios. With -update-golden it records them instead.
 func TestOutputBits_MatchGolden(t *testing.T) {
-	kind := "sum"
+	// tier is the simd kernel tier the FIR rows were captured with. The other
+	// tiers sum in a different order and differ in the last bits (measured on
+	// AVX-512, SSE2 and pure Go); Quick (cubic) and unity rows do not use those
+	// kernels and stay checked.
+	var kind, tier string
 	switch runtime.GOARCH {
 	case "amd64":
+		kind, tier = "sum", simdops.TierAVXFMA
 	case "arm64":
-		kind = "sum-arm64"
+		kind, tier = "sum-arm64", simdops.TierNEON
 	default:
 		t.Skipf("no checksum golden for %s", runtime.GOARCH)
 	}
@@ -317,19 +322,9 @@ func TestOutputBits_MatchGolden(t *testing.T) {
 	// from the amd64 golden (measured: the FIR rows fail under GOAMD64=v3).
 	// Unity rows run neither and stay checked.
 	fused := runtime.GOARCH == "amd64" && goamd64Fuses()
-	// The amd64 FIR rows were captured with simd's AVX+FMA kernels. Hosts
-	// that fall back to the SSE2 or Go kernels sum in a different order and
-	// differ in the last bits; Quick (cubic) and unity rows do not use those
-	// kernels and stay checked.
-	avx := runtime.GOARCH == "amd64" && cpu.X86.AVX && cpu.X86.FMA
-	// The simd dot product runs an 8-wide AVX-512 kernel on hosts that have
-	// it, which sums in a different order than the AVX2 kernel the amd64
-	// golden was captured with (measured on a CI runner with AVX-512: the FIR
-	// rows differ in the last bits while Quick and unity still match).
-	wide := runtime.GOARCH == "amd64" && cpu.X86.AVX512F && cpu.X86.AVX512VL
-	skipFIR := runtime.GOARCH == "amd64" && (!avx || wide)
+	skipFIR := simdops.SIMDInfo() != tier
 	if *updateGolden && (fused || skipFIR) {
-		t.Fatal("-update-golden on amd64 needs GOAMD64=v1 or v2 and a CPU with AVX+FMA and no AVX-512")
+		t.Fatalf("-update-golden needs simd running its %s kernels (SIMD_DISABLE=avx512 selects AVX+FMA on an AVX-512 host) and, on amd64, GOAMD64=v1 or v2", tier)
 	}
 	golden := loadGolden(t)
 	updated := map[string]string{}
