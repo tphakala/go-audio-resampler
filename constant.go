@@ -470,6 +470,7 @@ func (r *constantRateResampler) GetInfo() Info {
 	info := Info{
 		Algorithm: "multi-stage",
 		Latency:   r.GetLatency(),
+		SIMDType:  "none",
 	}
 
 	// Calculate total memory usage
@@ -492,11 +493,23 @@ func (r *constantRateResampler) GetInfo() Info {
 		info.Phases = primaryStage.GetPhases()
 
 		// Check for SIMD
-		if simd := primaryStage.GetSIMDInfo(); simd != "" {
+		if simd := primaryStage.GetSIMDInfo(); simdInfoEnabled(simd) {
 			info.SIMDEnabled = true
 			info.SIMDType = simd
 		}
 	}
 
 	return info
+}
+
+// simdInfoEnabled reports whether a stage's SIMD info string names active
+// kernels. The stage contract uses an empty string for "none"; simd's cpu.Info
+// also spells out scalar tiers as text, which must not count as enabled.
+func simdInfoEnabled(info string) bool {
+	switch info {
+	case "", "Generic (no SIMD)", "AMD64 (scalar)", "ARM64 (no SIMD)":
+		return false
+	default:
+		return true
+	}
 }

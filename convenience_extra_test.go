@@ -8,6 +8,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"github.com/tphakala/go-audio-resampler/internal/simdops"
 )
 
 func TestConvenienceConstructors(t *testing.T) {
@@ -200,6 +201,46 @@ func (d *dummyResampler) Flush() ([]float64, error)                             
 func (d *dummyResampler) Reset()                                                  {}
 func (d *dummyResampler) GetRatio() float64                                       { return 1.0 }
 func (d *dummyResampler) GetLatency() int                                         { return 42 }
+
+func TestGetInfoSIMDGenericPath(t *testing.T) {
+	for _, simd := range []string{"", "Generic (no SIMD)", "AMD64 (scalar)", "ARM64 (no SIMD)"} {
+		stage := &stubStage{ratio: 1, simdInfo: simd}
+		r := &constantRateResampler{
+			ratio:    1,
+			channels: []*channelResampler{{stages: []Stage{stage}}},
+		}
+
+		info := GetInfo(r)
+		assert.False(t, info.SIMDEnabled, "SIMD info %q", simd)
+		assert.Equal(t, "none", info.SIMDType, "SIMD info %q", simd)
+	}
+}
+
+func TestGetInfoSIMDActiveStage(t *testing.T) {
+	stage := &stubStage{ratio: 1, simdInfo: "AMD64 AVX+FMA"}
+	r := &constantRateResampler{
+		ratio:    1,
+		channels: []*channelResampler{{stages: []Stage{stage}}},
+	}
+
+	info := GetInfo(r)
+	assert.True(t, info.SIMDEnabled)
+	assert.Equal(t, "AMD64 AVX+FMA", info.SIMDType)
+}
+
+func TestGetInfoSIMDMatchesRuntimeKernels(t *testing.T) {
+	r, err := NewSimple(44100, 48000)
+	require.NoError(t, err)
+
+	info := GetInfo(r)
+	want := simdops.SIMDInfo()
+	assert.Equal(t, want != "", info.SIMDEnabled)
+	if want == "" {
+		assert.Equal(t, "none", info.SIMDType)
+	} else {
+		assert.Equal(t, want, info.SIMDType)
+	}
+}
 
 func TestStubStage(t *testing.T) {
 	s := &stubStage{

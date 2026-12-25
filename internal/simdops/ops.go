@@ -9,6 +9,9 @@
 package simdops
 
 import (
+	"runtime"
+
+	"github.com/tphakala/simd/cpu"
 	"github.com/tphakala/simd/f32"
 	"github.com/tphakala/simd/f64"
 )
@@ -97,6 +100,42 @@ func For[F Float]() *Ops[F] {
 	default:
 		return any(&ops64).(*Ops[F]) //nolint:forcetypeassert // Float constraint guarantees F is float64 here
 	}
+}
+
+// SIMDInfo describes the SIMD kernels the float32 and float64 operations use,
+// or returns "" when they run the pure-Go fallbacks. It names only the kernels
+// f32, f64 and this package actually dispatch to: simd's cpu.Info also reports
+// integer kernels such as ARMv6 on linux/arm, where these float paths stay
+// pure Go, and spells out scalar tiers that are not SIMD.
+func SIMDInfo() string {
+	return simdInfo(runtime.GOARCH, cpu.X86, cpu.ARM64)
+}
+
+// simdInfo maps an architecture and its detected features to the dispatch tier
+// f32 and f64 select. It mirrors their bindHostTier switches so the reported
+// tier cannot drift from the kernels that run.
+func simdInfo(goarch string, x86, arm64 cpu.Features) string {
+	switch goarch {
+	case "amd64":
+		switch {
+		case x86.AVX512F && x86.AVX512VL:
+			return "AMD64 AVX-512"
+		case x86.AVX && x86.FMA:
+			return "AMD64 AVX+FMA"
+		case x86.AVX:
+			return "AMD64 AVX"
+		case x86.SSE2:
+			return "AMD64 SSE2"
+		}
+	case "arm64":
+		switch {
+		case arm64.NEON && arm64.FP16:
+			return "ARM64 NEON+FP16"
+		case arm64.NEON:
+			return "ARM64 NEON"
+		}
+	}
+	return ""
 }
 
 // Type aliases for common configurations (Go 1.24 feature).

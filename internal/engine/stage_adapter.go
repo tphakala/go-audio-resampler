@@ -6,7 +6,6 @@ package engine
 import (
 	"github.com/tphakala/go-audio-resampler/internal/pipeline"
 	"github.com/tphakala/go-audio-resampler/internal/simdops"
-	"github.com/tphakala/simd/cpu"
 )
 
 // Constants for stage adapter calculations.
@@ -154,9 +153,10 @@ func (s *StageAdapter[F]) GetPhases() int {
 	return 0
 }
 
-// GetSIMDInfo returns SIMD optimization info.
+// GetSIMDInfo returns the SIMD kernel tier the float32 and float64 paths use,
+// or "" when they run the pure-Go fallbacks.
 func (s *StageAdapter[F]) GetSIMDInfo() string {
-	return cpu.Info()
+	return simdops.SIMDInfo()
 }
 
 // ProcessZeroCopy processes input with zero-copy semantics on the float64 path.

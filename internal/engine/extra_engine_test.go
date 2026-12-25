@@ -8,6 +8,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"github.com/tphakala/go-audio-resampler/internal/simdops"
 )
 
 func TestCubicStageGetters(t *testing.T) {
@@ -34,7 +35,7 @@ func TestStageAdapterGetters(t *testing.T) {
 	assert.Positive(t, sa.GetMemoryUsage())
 	assert.Positive(t, sa.GetFilterLength())
 	assert.Positive(t, sa.GetPhases())
-	assert.NotNil(t, sa.GetSIMDInfo())
+	assert.Equal(t, simdops.SIMDInfo(), sa.GetSIMDInfo())
 
 	// DFT pre-stage but no polyphase
 	r2, err := NewResampler[float64](22050, 44100, QualityHigh)

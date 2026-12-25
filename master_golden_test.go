@@ -317,13 +317,19 @@ func TestOutputBits_MatchGolden(t *testing.T) {
 	// from the amd64 golden (measured: the FIR rows fail under GOAMD64=v3).
 	// Unity rows run neither and stay checked.
 	fused := runtime.GOARCH == "amd64" && goamd64Fuses()
+	// The amd64 FIR rows were captured with simd's AVX+FMA kernels. Hosts
+	// that fall back to the SSE2 or Go kernels sum in a different order and
+	// differ in the last bits; Quick (cubic) and unity rows do not use those
+	// kernels and stay checked.
+	avx := runtime.GOARCH == "amd64" && cpu.X86.AVX && cpu.X86.FMA
 	// The simd dot product runs an 8-wide AVX-512 kernel on hosts that have
 	// it, which sums in a different order than the AVX2 kernel the amd64
 	// golden was captured with (measured on a CI runner with AVX-512: the FIR
 	// rows differ in the last bits while Quick and unity still match).
-	wide := runtime.GOARCH == "amd64" && cpu.X86.AVX512F
-	if *updateGolden && (fused || wide) {
-		t.Fatal("-update-golden on amd64 needs GOAMD64=v1 or v2 and a CPU without AVX-512")
+	wide := runtime.GOARCH == "amd64" && cpu.X86.AVX512F && cpu.X86.AVX512VL
+	skipFIR := runtime.GOARCH == "amd64" && (!avx || wide)
+	if *updateGolden && (fused || skipFIR) {
+		t.Fatal("-update-golden on amd64 needs GOAMD64=v1 or v2 and a CPU with AVX+FMA and no AVX-512")
 	}
 	golden := loadGolden(t)
 	updated := map[string]string{}
@@ -332,7 +338,7 @@ func TestOutputBits_MatchGolden(t *testing.T) {
 		if fused && row.in != row.out {
 			continue
 		}
-		if wide && row.q != QualityQuick && row.in != row.out {
+		if skipFIR && row.q != QualityQuick && row.in != row.out {
 			continue
 		}
 		for _, path := range goldenPaths {
