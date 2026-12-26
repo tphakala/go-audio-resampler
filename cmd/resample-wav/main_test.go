@@ -102,11 +102,27 @@ func TestGetMaxValue(t *testing.T) {
 }
 
 func TestParseQuality(t *testing.T) {
-	assert.Equal(t, engine.QualityLow, parseQuality("low"))
-	assert.Equal(t, engine.QualityMedium, parseQuality("medium"))
-	assert.Equal(t, engine.QualityHigh, parseQuality("high"))
-	assert.Equal(t, engine.QualityHigh, parseQuality("invalid"))
-	assert.Equal(t, engine.QualityHigh, parseQuality("HIGH"))
+	for _, tt := range []struct {
+		input string
+		want  engine.Quality
+	}{
+		{"quick", engine.QualityQuick},
+		{"low", engine.QualityLow},
+		{"medium", engine.QualityMedium},
+		{"high", engine.QualityHigh},
+		{"HIGH", engine.QualityHigh},
+		{"veryhigh", engine.QualityVeryHigh},
+	} {
+		t.Run(tt.input, func(t *testing.T) {
+			got, err := parseQuality(tt.input)
+			require.NoError(t, err)
+			assert.Equal(t, tt.want, got)
+		})
+	}
+
+	_, err := parseQuality("invalid")
+	require.ErrorContains(t, err, `invalid quality "invalid"`)
+	assert.ErrorContains(t, err, "quick, low, medium, high, veryhigh")
 }
 
 func TestDeinterleaveInterleaveInto(t *testing.T) {

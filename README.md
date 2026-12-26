@@ -520,6 +520,8 @@ resample-wav -rate 48 -parallel=false input.wav out.wav # Disable parallel proce
 ```
 
 Parallel channel processing is enabled by default for stereo/multichannel files.
+The `-quality` option accepts `quick`, `low`, `medium`, `high` (the default),
+and `veryhigh`. An unknown preset exits with an error.
 
 ### resample (demo)
 
