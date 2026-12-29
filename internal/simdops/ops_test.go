@@ -4,6 +4,8 @@
 package simdops
 
 import (
+	"fmt"
+	"math"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -103,4 +105,77 @@ func toFloat64Slice[F Float](s []F) []float64 {
 		r[i] = float64(v)
 	}
 	return r
+}
+
+func TestOpsKernels_MatchScalarReference(t *testing.T) {
+	t.Run("float32", func(t *testing.T) {
+		checkFIRKernelsAgainstScalar(t, Float32Ops(), 2e-5)
+	})
+	t.Run("float64", func(t *testing.T) {
+		checkFIRKernelsAgainstScalar(t, Float64Ops(), 2e-12)
+	})
+}
+
+func checkFIRKernelsAgainstScalar[F Float](t *testing.T, ops *Ops[F], tolerance float64) {
+	t.Helper()
+	lengths := []int{1, 2, 3, 4, 5, 7, 8, 9, 15, 16, 17, 31, 32, 33}
+
+	for _, n := range lengths {
+		t.Run(fmt.Sprintf("dot/%d", n), func(t *testing.T) {
+			a := scalarInput[F](n, 1)
+			b := scalarInput[F](n, 2)
+			assertKernelClose(t, "dot product", float64(ops.DotProductUnsafe(a, b)), scalarDot(a, b), tolerance)
+		})
+	}
+
+	for _, taps := range lengths {
+		for _, outputs := range lengths {
+			name := fmt.Sprintf("fir/taps-%d/outputs-%d", taps, outputs)
+			t.Run(name, func(t *testing.T) {
+				signal := scalarInput[F](taps+outputs-1, taps+outputs)
+				kernelA := scalarInput[F](taps, 3)
+				kernelB := scalarInput[F](taps, 7)
+
+				dst := make([]F, outputs)
+				ops.ConvolveValid(dst, signal, kernelA)
+				for i, got := range dst {
+					want := scalarDot(signal[i:i+taps], kernelA)
+					assertKernelClose(t, fmt.Sprintf("ConvolveValid output %d", i), float64(got), want, tolerance)
+				}
+
+				multi := [][]F{make([]F, outputs), make([]F, outputs)}
+				ops.ConvolveValidMulti(multi, signal, [][]F{kernelA, kernelB})
+				for i := 0; i < outputs; i++ {
+					assertKernelClose(t, fmt.Sprintf("ConvolveValidMulti kernel A output %d", i),
+						float64(multi[0][i]), scalarDot(signal[i:i+taps], kernelA), tolerance)
+					assertKernelClose(t, fmt.Sprintf("ConvolveValidMulti kernel B output %d", i),
+						float64(multi[1][i]), scalarDot(signal[i:i+taps], kernelB), tolerance)
+				}
+			})
+		}
+	}
+}
+
+func scalarDot[F Float](a, b []F) float64 {
+	var sum float64
+	for i := range a {
+		sum += float64(a[i]) * float64(b[i])
+	}
+	return sum
+}
+
+func scalarInput[F Float](n, salt int) []F {
+	out := make([]F, n)
+	for i := range out {
+		out[i] = F(float64((i*17+salt*11)%29-14) / 16)
+	}
+	return out
+}
+
+func assertKernelClose(t *testing.T, label string, got, want, tolerance float64) {
+	t.Helper()
+	limit := tolerance * math.Max(1, math.Abs(want))
+	if math.IsNaN(got) || math.Abs(got-want) > limit {
+		t.Errorf("%s = %.9g, scalar loop %.9g, tolerance %.3g", label, got, want, limit)
+	}
 }
