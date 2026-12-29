@@ -228,6 +228,33 @@ func TestGetInfoSIMD(t *testing.T) {
 	}
 }
 
+// GetInfo reports the first stage's taps for integer downsampling, including
+// multi-stage conversions that start with decimation. A 1:1 path has no taps.
+func TestGetInfoFilterLength(t *testing.T) {
+	cases := []struct {
+		name     string
+		in, out  float64
+		filtered bool
+	}{
+		{"integer 2:1", 48000, 24000, true},
+		{"integer 3:1", 48000, 16000, true},
+		{"multi-stage", 96000, 44100, true},
+		{"unity", 48000, 48000, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			r, err := New(&Config{InputRate: tc.in, OutputRate: tc.out, Channels: 1, Quality: QualitySpec{Preset: QualityHigh}})
+			require.NoError(t, err)
+			info := GetInfo(r)
+			if tc.filtered {
+				assert.Positive(t, info.FilterLength)
+			} else {
+				assert.Zero(t, info.FilterLength)
+			}
+		})
+	}
+}
+
 func TestStubStage(t *testing.T) {
 	s := &stubStage{
 		ratio:        1.5,
