@@ -278,7 +278,8 @@ func GetPresetSpec(preset QualityPreset) QualitySpec {
 
 // New creates a new resampler with the specified configuration.
 // The actual implementation (cubic, polyphase, FFT) is chosen based on
-// the quality settings and resampling ratio.
+// the quality settings and resampling ratio. New does not modify config; it
+// resolves presets on a private copy.
 func New(config *Config) (Resampler, error) {
 	if config == nil {
 		return nil, fmt.Errorf("%w: config is nil", ErrInvalidConfig)
@@ -288,17 +289,20 @@ func New(config *Config) (Resampler, error) {
 		return nil, err
 	}
 
+	// Work on a copy so callers can share a Config and keep it unchanged.
+	configCopy := *config
+
 	// Apply preset if not custom
-	if config.Quality.Preset != QualityCustom {
-		config.Quality = GetPresetSpec(config.Quality.Preset)
+	if configCopy.Quality.Preset != QualityCustom {
+		configCopy.Quality = GetPresetSpec(configCopy.Quality.Preset)
 	}
 
 	// Select appropriate implementation based on quality and ratio
-	ratio := config.OutputRate / config.InputRate
+	ratio := configCopy.OutputRate / configCopy.InputRate
 
 	// Create constant-rate resampler with multi-stage pipeline
 	// The pipeline builder automatically selects optimal stages based on ratio and quality
-	return newConstantRateResampler(config, ratio)
+	return newConstantRateResampler(&configCopy, ratio)
 }
 
 // Info returns information about the resampler implementation.
