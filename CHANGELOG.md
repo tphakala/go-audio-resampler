@@ -54,7 +54,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     112 for 48000 to 44100; on `New`, High, 48000 to 44100: 241 to 133.
     Hard-coded `Latency()` values break. `GetInfo()` reports the lower latency
     and memory use, and the shorter filter when the first stage is a non-integer
-    one; its `FilterLength` is 0 for integer decimation, as before.
+    one.
   - **CPU cost falls** for these conversions. Measured with benchstat (10 runs):
     `BenchmarkProcessIntoFloat32_Warm_384to256_High` goes from 14.30 ms to
     8.87 ms on a Raspberry Pi 5 (-38 percent) and from 2.70 ms to 1.75 ms on an
