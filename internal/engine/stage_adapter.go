@@ -129,7 +129,7 @@ func (s *StageAdapter[F]) GetMemoryUsage() int64 {
 	return usage
 }
 
-// GetFilterLength returns the total filter length.
+// GetFilterLength returns the taps of all FIR filters in this pipeline stage.
 func (s *StageAdapter[F]) GetFilterLength() int {
 	length := 0
 

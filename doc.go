@@ -69,9 +69,6 @@
 //	}
 //	writeOutput(final)
 //
-// [GetInfo] reports the first processing stage's filter tap count in
-// [Info.FilterLength], not the sum across multiple stages.
-//
 // # Zero-Allocation Streaming
 //
 // For allocation-sensitive workloads, [SimpleResampler.ProcessInto] writes into

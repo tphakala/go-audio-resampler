@@ -243,7 +243,7 @@ func TestGetInfoFilterLength(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			r, err := New(&Config{InputRate: tc.in, OutputRate: tc.out, Channels: 1, Quality: QualitySpec{Preset: QualityHigh}})
+			r, err := New(newConfig(tc.in, tc.out, QualityHigh, 1, false))
 			require.NoError(t, err)
 			info := GetInfo(r)
 			if tc.filtered {

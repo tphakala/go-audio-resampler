@@ -497,8 +497,9 @@ fmt.Printf("Memory: %d bytes\n", info.MemoryUsage)
 fmt.Printf("SIMD: %v (%s)\n", info.SIMDEnabled, info.SIMDType)
 ```
 
-`FilterLength` reports the tap count of the first processing stage rather than
-the sum across a multi-stage pipeline. It is zero when there is no stage information.
+`FilterLength` is the tap count of the first pipeline stage, not of the whole
+pipeline. When that stage combines the 2x DFT pre-stage and the polyphase filter,
+as for 44.1 kHz to 48 kHz, their taps are added.
 
 ## Command-Line Tools
 

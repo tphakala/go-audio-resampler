@@ -310,8 +310,11 @@ type Info struct {
 	// Algorithm describes the resampling algorithm in use.
 	Algorithm string
 
-	// FilterLength is the number of filter taps reported by the first processing
-	// stage, or zero when no stage information is available.
+	// FilterLength is the number of filter taps in the first pipeline stage, not
+	// in the whole pipeline. When that stage combines the 2x DFT pre-stage and
+	// the polyphase filter, as for 44100 to 48000, their taps are added. It is
+	// zero when there is no stage to describe, such as a 1:1 conversion at any
+	// preset but QualityQuick.
 	FilterLength int
 
 	// Phases is the number of polyphase filter phases.
