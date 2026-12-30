@@ -228,29 +228,27 @@ func TestGetInfoSIMD(t *testing.T) {
 	}
 }
 
-// GetInfo reports the first stage's taps for integer downsampling, including
-// multi-stage conversions that start with decimation. A 1:1 path has no taps.
+// GetInfo reports the taps of the first pipeline stage only. At High, the 2:1
+// decimation filter has 465 taps, whatever stages follow it. The one stage of
+// 44100 to 48000 adds the 2x filter (400) and the polyphase filter (80 phases of
+// 100 taps). A 1:1 path has no stage.
 func TestGetInfoFilterLength(t *testing.T) {
 	cases := []struct {
-		name     string
-		in, out  float64
-		filtered bool
+		name    string
+		in, out float64
+		want    int
 	}{
-		{"integer 2:1", 48000, 24000, true},
-		{"integer 3:1", 48000, 16000, true},
-		{"multi-stage", 96000, 44100, true},
-		{"unity", 48000, 48000, false},
+		{"integer 2:1", 48000, 24000, 465},
+		{"integer 3:1", 48000, 16000, 465},
+		{"multi-stage", 96000, 44100, 465},
+		{"pre-stage and polyphase", 44100, 48000, 8400},
+		{"unity", 48000, 48000, 0},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			r, err := New(newConfig(tc.in, tc.out, QualityHigh, 1, false))
 			require.NoError(t, err)
-			info := GetInfo(r)
-			if tc.filtered {
-				assert.Positive(t, info.FilterLength)
-			} else {
-				assert.Zero(t, info.FilterLength)
-			}
+			assert.Equal(t, tc.want, GetInfo(r).FilterLength)
 		})
 	}
 }
