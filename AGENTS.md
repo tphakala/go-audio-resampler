@@ -81,7 +81,7 @@ Tests run without audio hardware. Tests that need libsoxr reference data skip wh
 - **Streaming tests.** Root-package tests cover flush lifecycle, multi-stage and multi-channel flush, flush length, chunking equivalence (`streaming_equivalence_test.go`), latency, `ProcessInto`, aliasing and parallel use.
 - **Fuzzing.** `FuzzResamplerNew` and `FuzzResampleMono` (root), `FuzzDesignLowPassFilter` and `FuzzKaiserWindow` (`internal/filter`), `FuzzBesselI0`, `FuzzKaiserBeta`, `FuzzKaiserBetaWithTrBw` and `FuzzEstimateFilterLength` (`internal/mathutil`). A `-fuzz` pattern that matches nothing passes without running, so run a new target in the package that defines it. Crashers are committed under `testdata/fuzz`. CI does not run fuzzing.
 - **Race.** `go test -race` covers the parallel channel path; keep new concurrency tests race-clean.
-- **Benchmarks.** Benchmarks live beside the code (`internal/engine`, `internal/simdops`, root). Hot paths (convolution, the cubic kernel, `ProcessInto`) are allocation-sensitive; compare before and after with `task bench`. CI runs benchstat on pull requests and posts the comparison.
+- **Benchmarks.** Benchmarks live beside the code (`internal/engine`, `internal/simdops`, root). Hot paths (convolution, the cubic kernel, `ProcessInto`) are allocation-sensitive; compare before and after with `task bench`. CI runs benchstat on pull requests and writes the comparison to the job summary; pull requests from this repository also get it as a comment.
 - **SIMD tiers.** Kernel changes are exercised on both amd64 and arm64 hardware where possible; the pure-Go twin is the oracle.
 
 ## Commands
