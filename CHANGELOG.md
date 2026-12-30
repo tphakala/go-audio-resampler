@@ -19,6 +19,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `New()` no longer writes the resolved preset into the caller's `Config`.
   A preset is resolved on a private copy, so concurrent `New()` calls can
   share one `Config` and the caller's `QualitySpec` stays as passed. (#116)
+- `GetInfo().FilterLength` now includes the decimation filter's tap count when
+  integer downsampling is the first processing stage. Documented that the
+  count describes the first stage, not the whole pipeline. (#114)
 - `GetInfo()` now reports SIMD only when the float32/float64 kernels this
   module uses are active. Hosts where they run in pure Go, 32-bit ARM included,
   report `SIMDEnabled` false instead of true with "Generic (no SIMD)" or
@@ -51,7 +54,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     112 for 48000 to 44100; on `New`, High, 48000 to 44100: 241 to 133.
     Hard-coded `Latency()` values break. `GetInfo()` reports the lower latency
     and memory use, and the shorter filter when the first stage is a non-integer
-    one; its `FilterLength` is 0 for integer decimation, as before.
+    one.
   - **CPU cost falls** for these conversions. Measured with benchstat (10 runs):
     `BenchmarkProcessIntoFloat32_Warm_384to256_High` goes from 14.30 ms to
     8.87 ms on a Raspberry Pi 5 (-38 percent) and from 2.70 ms to 1.75 ms on an

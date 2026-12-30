@@ -228,6 +228,33 @@ func TestGetInfoSIMD(t *testing.T) {
 	}
 }
 
+// GetInfo reports the taps and phases of the first pipeline stage only. At High,
+// the 2:1 decimation filter has 465 taps and no phases, whatever stages follow
+// it. The one stage of 44100 to 48000 adds the 2x filter (400) and the polyphase
+// filter (80 phases of 100 taps). A 1:1 path has no stage.
+func TestGetInfoFirstStage(t *testing.T) {
+	cases := []struct {
+		name         string
+		in, out      float64
+		taps, phases int
+	}{
+		{"integer 2:1", 48000, 24000, 465, 0},
+		{"integer 3:1", 48000, 16000, 465, 0},
+		{"multi-stage", 96000, 44100, 465, 0},
+		{"pre-stage and polyphase", 44100, 48000, 8400, 80},
+		{"unity", 48000, 48000, 0, 0},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			r, err := New(newConfig(tc.in, tc.out, QualityHigh, 1, false))
+			require.NoError(t, err)
+			info := GetInfo(r)
+			assert.Equal(t, tc.taps, info.FilterLength)
+			assert.Equal(t, tc.phases, info.Phases)
+		})
+	}
+}
+
 func TestStubStage(t *testing.T) {
 	s := &stubStage{
 		ratio:        1.5,

@@ -114,6 +114,20 @@ func TestStageAdapter_GetMemoryUsage_DecimationBranch(t *testing.T) {
 	}
 }
 
+// Integer downsampling has a decimation filter but no polyphase stage.
+func TestStageAdapter_GetFilterLength_DecimationBranch(t *testing.T) {
+	r, err := NewResampler[float64](96000, 48000, QualityMedium)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.decimationStage == nil || r.decimationStage.numTaps == 0 {
+		t.Fatal("expected a nonempty decimation filter")
+	}
+	if got, want := NewStageAdapter(r).GetFilterLength(), r.decimationStage.numTaps; got != want {
+		t.Errorf("GetFilterLength() = %d, want %d decimation taps", got, want)
+	}
+}
+
 // GetMemoryUsage must count all four polyphase coefficient banks (a, b, c, d),
 // not just the base bank; counting only polyCoeffs undercounts the
 // coefficients by 4x.

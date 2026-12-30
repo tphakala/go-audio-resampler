@@ -200,7 +200,8 @@ func (c *CubicStage[F]) StartupDeficit() float64 {
 	return cubicLatencySamples * c.ratio
 }
 
-// GetFilterLength returns 0 as cubic doesn't use a filter.
+// GetFilterLength returns the number of interpolation points; cubic has no FIR
+// filter.
 func (c *CubicStage[F]) GetFilterLength() int {
 	return cubicInterpolationPoints
 }
