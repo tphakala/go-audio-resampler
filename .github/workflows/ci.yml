@@ -48,7 +48,7 @@ jobs:
         run: |
           for off in avx512 avx all; do
             echo "SIMD_DISABLE=$off"
-            SIMD_DISABLE=$off go test -count=1 -run 'SIMD|TestOutputBits_MatchGolden' . ./internal/engine ./internal/simdops
+            SIMD_DISABLE=$off go test -count=1 -run 'SIMD|TestOutputBits_MatchGolden|TestOpsKernels_MatchScalarReference|TestResampleCubic.*_MatchesPerOutputLoop' . ./internal/engine ./internal/simdops
           done
 
   soxr:
