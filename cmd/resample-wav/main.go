@@ -89,8 +89,6 @@ func main() {
 	}
 }
 
-const qualityPresets = "quick, low, medium, high, veryhigh"
-
 func run() error {
 	// Parse command line flags
 	rateKHz := flag.Float64("rate", defaultRateKHz, "Target sample rate in kHz (e.g., 16, 32, 44.1, 48, 96)")
@@ -189,6 +187,10 @@ type resampleStats struct {
 	inputSamples  int64
 	outputSamples int64
 }
+
+// qualityPresets lists the names parseQuality accepts, for the -quality help
+// text and the error. Keep it in step with the cases below.
+const qualityPresets = "quick, low, medium, high, veryhigh"
 
 func parseQuality(q string) (engine.Quality, error) {
 	switch strings.ToLower(q) {
