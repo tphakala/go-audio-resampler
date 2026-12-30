@@ -313,11 +313,13 @@ type Info struct {
 	// FilterLength is the number of filter taps in the first pipeline stage, not
 	// in the whole pipeline. When that stage combines the 2x DFT pre-stage and
 	// the polyphase filter, as for 44100 to 48000, their taps are added. It is
-	// zero when there is no stage to describe, such as a 1:1 conversion at any
-	// preset but QualityQuick.
+	// zero for a 1:1 conversion, which has no stage, unless cubic interpolation is
+	// used, as with QualityQuick or QualityCustom at 8-bit precision.
 	FilterLength int
 
-	// Phases is the number of polyphase filter phases.
+	// Phases is the number of polyphase filter phases in the first pipeline stage.
+	// It is zero when that stage has no polyphase filter, as for integer
+	// downsampling.
 	Phases int
 
 	// Latency is the processing latency in samples.
