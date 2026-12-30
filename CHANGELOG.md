@@ -23,7 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   integer downsampling is the first processing stage. Documented that the
   count describes the first stage, not the whole pipeline. (#114)
 - `resample-wav` accepts the `quick` and `veryhigh` quality presets and reports an
-  error for unknown presets. (#109)
+  error for unknown presets. All of these used to run `high` silently. (#109)
 - `GetInfo()` now reports SIMD only when the float32/float64 kernels this
   module uses are active. Hosts where they run in pure Go, 32-bit ARM included,
   report `SIMDEnabled` false instead of true with "Generic (no SIMD)" or
