@@ -4,10 +4,12 @@
 package main
 
 import (
+	"bytes"
 	"encoding/binary"
 	"flag"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/go-audio/audio"
@@ -102,11 +104,27 @@ func TestGetMaxValue(t *testing.T) {
 }
 
 func TestParseQuality(t *testing.T) {
-	assert.Equal(t, engine.QualityLow, parseQuality("low"))
-	assert.Equal(t, engine.QualityMedium, parseQuality("medium"))
-	assert.Equal(t, engine.QualityHigh, parseQuality("high"))
-	assert.Equal(t, engine.QualityHigh, parseQuality("invalid"))
-	assert.Equal(t, engine.QualityHigh, parseQuality("HIGH"))
+	for _, tt := range []struct {
+		input string
+		want  engine.Quality
+	}{
+		{"quick", engine.QualityQuick},
+		{"low", engine.QualityLow},
+		{"medium", engine.QualityMedium},
+		{"high", engine.QualityHigh},
+		{"HIGH", engine.QualityHigh},
+		{"veryhigh", engine.QualityVeryHigh},
+	} {
+		t.Run(tt.input, func(t *testing.T) {
+			got, err := parseQuality(tt.input)
+			require.NoError(t, err)
+			assert.Equal(t, tt.want, got)
+		})
+	}
+
+	_, err := parseQuality("invalid")
+	require.ErrorContains(t, err, `invalid quality "invalid"`)
+	assert.ErrorContains(t, err, "quick, low, medium, high, veryhigh")
 }
 
 func TestDeinterleaveInterleaveInto(t *testing.T) {
@@ -382,9 +400,22 @@ func TestRun_CLI(t *testing.T) {
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "insufficient arguments")
 
-	// 2. Test successful execution
+	// 2. Test that an unknown preset is rejected before any file is written
 	flag.CommandLine = flag.NewFlagSet(os.Args[0], flag.ContinueOnError)
 	cpuProfilePath := filepath.Join(tmpDir, "cpu.prof")
+	os.Args = []string{
+		origArgs[0],
+		"-quality", "bogus",
+		"-cpuprofile", cpuProfilePath,
+		inputPath,
+		outputPath,
+	}
+	require.ErrorContains(t, run(), `invalid quality "bogus"`)
+	assert.NoFileExists(t, outputPath)
+	assert.NoFileExists(t, cpuProfilePath)
+
+	// 3. Test successful execution
+	flag.CommandLine = flag.NewFlagSet(os.Args[0], flag.ContinueOnError)
 	os.Args = []string{
 		origArgs[0],
 		"-rate", "32.0",
@@ -405,4 +436,56 @@ func TestRun_CLI(t *testing.T) {
 	// Verify CPU profile created
 	_, err = os.Stat(cpuProfilePath)
 	require.NoError(t, err)
+}
+
+// TestRun_QualityPreset pins which engine preset a command line runs, the
+// default included, by comparing its output with a direct conversion.
+func TestRun_QualityPreset(t *testing.T) {
+	const targetRate = 32000
+	tmpDir := t.TempDir()
+	inputPath := filepath.Join(tmpDir, "input.wav")
+	createTempWAV(t, inputPath, 48000, 1, 24, 500)
+
+	origArgs, origCommandLine := os.Args, flag.CommandLine
+	t.Cleanup(func() { os.Args, flag.CommandLine = origArgs, origCommandLine })
+
+	for _, precision := range []struct {
+		name    string
+		args    []string
+		convert func(string, string, int, engine.Quality, bool, bool) (*resampleStats, error)
+	}{
+		{"float64", nil, resampleWAVFloat64},
+		{"float32", []string{"-fast"}, resampleWAVFloat32},
+	} {
+		reference := func(q engine.Quality) []byte {
+			path := filepath.Join(tmpDir, "reference.wav")
+			_, err := precision.convert(inputPath, path, targetRate, q, false, false)
+			require.NoError(t, err)
+			data, err := os.ReadFile(path)
+			require.NoError(t, err)
+			return data
+		}
+		high, veryHigh := reference(engine.QualityHigh), reference(engine.QualityVeryHigh)
+		require.False(t, bytes.Equal(high, veryHigh), "the input must tell the presets apart")
+
+		for _, tt := range []struct {
+			name string
+			args []string
+			want []byte
+		}{
+			{"default", nil, high},
+			{"veryhigh", []string{"-quality", "veryhigh"}, veryHigh},
+		} {
+			t.Run(precision.name+"/"+tt.name, func(t *testing.T) {
+				outputPath := filepath.Join(t.TempDir(), "output.wav")
+				flag.CommandLine = flag.NewFlagSet(origArgs[0], flag.ContinueOnError)
+				os.Args = slices.Concat([]string{origArgs[0], "-rate", "32"}, precision.args, tt.args, []string{inputPath, outputPath})
+				require.NoError(t, run())
+
+				got, err := os.ReadFile(outputPath)
+				require.NoError(t, err)
+				assert.True(t, bytes.Equal(tt.want, got), "output differs from a direct conversion at the expected preset")
+			})
+		}
+	}
 }

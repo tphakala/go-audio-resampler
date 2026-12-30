@@ -92,7 +92,7 @@ func main() {
 func run() error {
 	// Parse command line flags
 	rateKHz := flag.Float64("rate", defaultRateKHz, "Target sample rate in kHz (e.g., 16, 32, 44.1, 48, 96)")
-	quality := flag.String("quality", "high", "Quality preset: low, medium, high")
+	quality := flag.String("quality", "high", "Quality preset: "+qualityPresets)
 	fast := flag.Bool("fast", false, "Use float32 precision (~40% faster, sufficient for 16-bit audio)")
 	parallel := flag.Bool("parallel", true, "Enable parallel channel processing (faster for stereo/multichannel)")
 	verbose := flag.Bool("v", false, "Verbose output")
@@ -110,6 +110,11 @@ func run() error {
 		fmt.Fprintf(os.Stderr, "  %s -rate 16 speech.wav speech_16k.wav # Downsample for speech\n", os.Args[0])
 		fmt.Fprintf(os.Stderr, "  %s -rate 96 music.wav music_hires.wav # Upsample to hi-res\n", os.Args[0])
 		return fmt.Errorf("insufficient arguments")
+	}
+
+	engineQuality, err := parseQuality(*quality)
+	if err != nil {
+		return err
 	}
 
 	// Start CPU profiling if requested (for PGO)
@@ -132,9 +137,6 @@ func run() error {
 	outputPath := args[1]
 	targetRate := int(*rateKHz * kHzToHz)
 
-	// Map quality string to engine quality
-	engineQuality := parseQuality(*quality)
-
 	if *verbose {
 		log.Printf("Input: %s", inputPath)
 		log.Printf("Output: %s", outputPath)
@@ -155,7 +157,6 @@ func run() error {
 	// Process the file
 	start := time.Now()
 	var stats *resampleStats
-	var err error
 	if *fast {
 		stats, err = resampleWAVFloat32(inputPath, outputPath, targetRate, engineQuality, *verbose, *parallel)
 	} else {
@@ -187,16 +188,24 @@ type resampleStats struct {
 	outputSamples int64
 }
 
-func parseQuality(q string) engine.Quality {
+// qualityPresets lists the names parseQuality accepts, for the -quality help
+// text and the error. Keep it in step with the cases below.
+const qualityPresets = "quick, low, medium, high, veryhigh"
+
+func parseQuality(q string) (engine.Quality, error) {
 	switch strings.ToLower(q) {
+	case "quick":
+		return engine.QualityQuick, nil
 	case "low":
-		return engine.QualityLow
+		return engine.QualityLow, nil
 	case "medium":
-		return engine.QualityMedium
+		return engine.QualityMedium, nil
 	case "high":
-		return engine.QualityHigh
+		return engine.QualityHigh, nil
+	case "veryhigh":
+		return engine.QualityVeryHigh, nil
 	default:
-		return engine.QualityHigh
+		return 0, fmt.Errorf("invalid quality %q: expected one of %s", q, qualityPresets)
 	}
 }
 
