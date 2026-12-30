@@ -398,9 +398,22 @@ func TestRun_CLI(t *testing.T) {
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "insufficient arguments")
 
-	// 2. Test successful execution
+	// 2. Test that an unknown preset is rejected before any file is written
 	flag.CommandLine = flag.NewFlagSet(os.Args[0], flag.ContinueOnError)
 	cpuProfilePath := filepath.Join(tmpDir, "cpu.prof")
+	os.Args = []string{
+		origArgs[0],
+		"-quality", "bogus",
+		"-cpuprofile", cpuProfilePath,
+		inputPath,
+		outputPath,
+	}
+	require.ErrorContains(t, run(), `invalid quality "bogus"`)
+	assert.NoFileExists(t, outputPath)
+	assert.NoFileExists(t, cpuProfilePath)
+
+	// 3. Test successful execution
+	flag.CommandLine = flag.NewFlagSet(os.Args[0], flag.ContinueOnError)
 	os.Args = []string{
 		origArgs[0],
 		"-rate", "32.0",
