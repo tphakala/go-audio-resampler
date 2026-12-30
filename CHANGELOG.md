@@ -19,6 +19,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `New()` no longer writes the resolved preset into the caller's `Config`.
   A preset is resolved on a private copy, so concurrent `New()` calls can
   share one `Config` and the caller's `QualitySpec` stays as passed. (#116)
+- `GetInfo().FilterLength` now includes the decimation filter's tap count when
+  integer downsampling is the first processing stage. Documented that the
+  count describes the first stage, not the whole pipeline. (#114)
 - `GetInfo()` now reports SIMD only when the float32/float64 kernels this
   module uses are active. Hosts where they run in pure Go, 32-bit ARM included,
   report `SIMDEnabled` false instead of true with "Generic (no SIMD)" or

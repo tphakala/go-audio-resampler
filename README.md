@@ -497,6 +497,9 @@ fmt.Printf("Memory: %d bytes\n", info.MemoryUsage)
 fmt.Printf("SIMD: %v (%s)\n", info.SIMDEnabled, info.SIMDType)
 ```
 
+`FilterLength` reports the tap count of the first processing stage rather than
+the sum across a multi-stage pipeline. It is zero when there is no stage information.
+
 ## Command-Line Tools
 
 ### resample-wav

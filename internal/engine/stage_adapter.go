@@ -142,6 +142,10 @@ func (s *StageAdapter[F]) GetFilterLength() int {
 		length += s.polyphaseStage.tapsPerPhase * s.polyphaseStage.numPhases
 	}
 
+	if s.decimationStage != nil {
+		length += s.decimationStage.numTaps
+	}
+
 	return length
 }
 

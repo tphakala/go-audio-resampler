@@ -310,7 +310,8 @@ type Info struct {
 	// Algorithm describes the resampling algorithm in use.
 	Algorithm string
 
-	// FilterLength is the number of filter taps.
+	// FilterLength is the number of filter taps reported by the first processing
+	// stage, or zero when no stage information is available.
 	FilterLength int
 
 	// Phases is the number of polyphase filter phases.
